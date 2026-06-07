@@ -78,7 +78,7 @@ export function placeCamelGroupOnDestination(
   camelGroup: CamelGroup,
   destinationPosition: number,
 ): GameState {
-  const safeDestination = Math.min(destinationPosition, gameState.finishLine)
+  const safeDestination = Math.max(0, Math.min(destinationPosition, gameState.finishLine))
   const destinationSpace = gameState.board.find((space) => space.index === safeDestination)
   const destinationCamelIds = destinationSpace?.camels ?? []
   const camelById = new Map(gameState.camels.map((camel) => [camel.id, camel]))
@@ -133,7 +133,9 @@ export function placeCamelGroupOnDestination(
 }
 
 export function hasAnyCamelFinished(gameState: GameState): boolean {
-  return gameState.camels.some((camel) => camel.position >= gameState.finishLine)
+  return gameState.camels.some(
+    (camel) => camel.kind === 'racer' && camel.position >= gameState.finishLine,
+  )
 }
 
 export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 | 3): GameState {
@@ -152,7 +154,8 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
     return gameState
   }
 
-  const destinationPosition = camelGroup.sourcePosition + steps
+  const direction = movingCamel.kind === 'donkey' ? -1 : 1
+  const destinationPosition = camelGroup.sourcePosition + steps * direction
   const placedState = placeCamelGroupOnDestination(
     withoutMovingGroup,
     camelGroup,
@@ -172,9 +175,11 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
 
   const carryingText =
     carriedCamelNames.length > 0 ? `, kéo theo ${formatCamelList(carriedCamelNames)}` : ''
+  const entityLabel = movingCamel.kind === 'donkey' ? 'Lừa' : 'Lạc đà'
+  const directionText = movingCamel.kind === 'donkey' ? ' lùi' : ''
   const loggedState = addGameLog(
     movedState,
-    `Lạc đà ${movingCamel.name} đi ${steps} ô${carryingText}.`,
+    `${entityLabel} ${movingCamel.name} đi${directionText} ${steps} ô${carryingText}.`,
     'movement',
   )
 

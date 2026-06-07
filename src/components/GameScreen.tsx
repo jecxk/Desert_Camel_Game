@@ -1,4 +1,4 @@
-import { getCurrentPlayer, getLastCamel, getLeadingCamel } from '../game/createInitialGame'
+import { getCurrentPlayer, getLastCamel, getLeadingCamel, isRacingCamel } from '../game/createInitialGame'
 import { HowToPlayGuide } from './HowToPlayGuide'
 import { Modal } from './Modal'
 import type {
@@ -9,6 +9,7 @@ import type {
   GameLogCategory,
   GameState,
   LegBetResult,
+  RacingCamelId,
 } from '../types/game'
 import { useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -19,8 +20,8 @@ interface GameScreenProps {
   onBackToSetup: () => void
   onRollDice: () => void
   onScoreLeg: () => void
-  onTakeLegBet: (camelId: Camel['id']) => void
-  onPlaceFinalBet: (camelId: Camel['id'], type: FinalBetType) => void
+  onTakeLegBet: (camelId: RacingCamelId) => void
+  onPlaceFinalBet: (camelId: RacingCamelId, type: FinalBetType) => void
   canUndo: boolean
   isAITurn: boolean
   onUndo: () => void
@@ -142,7 +143,7 @@ export function GameScreen({
                 type="button"
                 disabled={game.gamePhase !== 'leg-scoring'}
                 onClick={onScoreLeg}
-                title={game.gamePhase === 'leg-scoring' ? 'Tính các vé cược chặng đang có.' : 'Khả dụng sau khi cả năm xúc xắc đã được tung.'}
+                title={game.gamePhase === 'leg-scoring' ? 'Tính các vé cược chặng đang có.' : 'Khả dụng sau khi cả bảy xúc xắc đã được tung.'}
                 aria-label="Tính điểm chặng hiện tại"
               >
                 Tính điểm chặng
@@ -266,7 +267,7 @@ export function GameScreen({
             Nhật ký chung chỉ ghi rằng bạn đã đặt một cược chung cuộc, không tiết lộ lạc đà đã chọn.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {game.camels.map((camel) => (
+            {game.camels.filter(isRacingCamel).map((camel) => (
               <button
                 key={camel.id}
                 className="flex items-center justify-between rounded-2xl bg-white px-4 py-4 text-left font-black shadow-md transition hover:-translate-y-0.5 hover:bg-amber-50"
@@ -338,6 +339,10 @@ function RulesSummaryCard() {
       <div className="rounded-xl bg-[#fff9e8] p-3">
         <p className="font-black text-stone-950">Chồng lạc đà</p>
         <p>Lạc đà phía dưới kéo theo mọi lạc đà phía trên khi di chuyển.</p>
+      </div>
+      <div className="rounded-xl bg-[#fff9e8] p-3">
+        <p className="font-black text-stone-950">Hai chú lừa</p>
+        <p>Lừa đi ngược chiều, có thể kéo chồng phía trên lùi xa đích và không được xếp hạng.</p>
       </div>
       <div className="rounded-xl bg-[#fff9e8] p-3">
         <p className="font-black text-stone-950">Tính điểm</p>
@@ -515,11 +520,11 @@ function BettingMarket({
 }: {
   game: GameState
   isAITurn: boolean
-  onTakeLegBet: (camelId: Camel['id']) => void
+  onTakeLegBet: (camelId: RacingCamelId) => void
 }) {
   return (
     <div className="grid gap-3">
-      {game.camels.map((camel) => {
+      {game.camels.filter(isRacingCamel).map((camel) => {
         const tickets = game.legBetTickets
           .filter((ticket) => ticket.camelId === camel.id)
           .sort((left, right) => right.value - left.value)
@@ -740,7 +745,7 @@ function FinalRankingPanel({
   ranking,
 }: {
   camelById: Map<Camel['id'], Camel>
-  ranking: Camel['id'][]
+  ranking: RacingCamelId[]
 }) {
   return (
     <div className="rounded-2xl bg-white p-4 text-stone-950 shadow-sm">
@@ -853,9 +858,17 @@ function CamelToken({
         isMoving ? 'camel-hop' : ''
       } ${isLeader ? 'camel-token-leader' : ''} ${isLast ? 'camel-token-last' : ''}`}
       style={{ zIndex: stackIndex + 1 }}
-      title={`Lạc đà ${camel.name}`}
+      title={`${camel.kind === 'donkey' ? 'Lừa' : 'Lạc đà'} ${camel.name}`}
     >
-      <img src={`/horse_${camel.id}.png`} alt="" draggable={false} />
+      <img
+        src={
+          camel.kind === 'donkey'
+            ? `/donkey_${camel.id === 'donkey-black' ? 'black' : 'white'}.png`
+            : `/horse_${camel.id}.png`
+        }
+        alt=""
+        draggable={false}
+      />
     </div>
   )
 }
@@ -889,9 +902,26 @@ function getFormationPosition(count: number, index: number): { x: number; y: num
       { x: 34, y: 80 },
       { x: 66, y: 80 },
     ],
+    6: [
+      { x: 28, y: 32 },
+      { x: 72, y: 32 },
+      { x: 20, y: 61 },
+      { x: 80, y: 61 },
+      { x: 34, y: 83 },
+      { x: 66, y: 83 },
+    ],
+    7: [
+      { x: 50, y: 27 },
+      { x: 23, y: 42 },
+      { x: 77, y: 42 },
+      { x: 17, y: 70 },
+      { x: 83, y: 70 },
+      { x: 37, y: 84 },
+      { x: 63, y: 84 },
+    ],
   }
 
-  return formations[Math.min(count, 5)]?.[index] ?? { x: 50, y: 62 }
+  return formations[Math.min(count, 7)]?.[index] ?? { x: 50, y: 62 }
 }
 
 function DiceChip({ camel }: { camel: Camel | undefined }) {

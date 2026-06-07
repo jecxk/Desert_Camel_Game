@@ -8,23 +8,37 @@ import type {
   LegBetTicket,
   Player,
   PlayerSetup,
+  RacingCamel,
+  RacingCamelId,
 } from '../types/game'
 
 const STARTING_COINS = 8
 export const DEFAULT_FINISH_LINE = 16
 
-const camelSeeds: Array<Pick<Camel, 'id' | 'name' | 'color' | 'colorClass'>> = [
-  { id: 'red', name: 'Đỏ', color: 'Đỏ', colorClass: 'bg-red-500' },
-  { id: 'blue', name: 'Xanh Dương', color: 'Xanh Dương', colorClass: 'bg-blue-500' },
-  { id: 'green', name: 'Xanh Lá', color: 'Xanh Lá', colorClass: 'bg-green-500' },
-  { id: 'yellow', name: 'Vàng', color: 'Vàng', colorClass: 'bg-yellow-400' },
-  { id: 'purple', name: 'Tím', color: 'Tím', colorClass: 'bg-purple-500' },
+export const RACING_CAMEL_IDS: RacingCamelId[] = ['red', 'blue', 'green', 'yellow', 'purple']
+export const DONKEY_IDS: CamelId[] = ['donkey-black', 'donkey-white']
+export const ALL_CAMEL_IDS: CamelId[] = [...RACING_CAMEL_IDS, ...DONKEY_IDS]
+
+export function isRacingCamel(camel: Camel): camel is RacingCamel {
+  return camel.kind === 'racer'
+}
+
+const camelSeeds: Array<
+  Pick<Camel, 'id' | 'kind' | 'name' | 'color' | 'colorClass'>
+> = [
+  { id: 'red', kind: 'racer', name: 'Đỏ', color: 'Đỏ', colorClass: 'bg-red-500' },
+  { id: 'blue', kind: 'racer', name: 'Xanh Dương', color: 'Xanh Dương', colorClass: 'bg-blue-500' },
+  { id: 'green', kind: 'racer', name: 'Xanh Lá', color: 'Xanh Lá', colorClass: 'bg-green-500' },
+  { id: 'yellow', kind: 'racer', name: 'Vàng', color: 'Vàng', colorClass: 'bg-yellow-400' },
+  { id: 'purple', kind: 'racer', name: 'Tím', color: 'Tím', colorClass: 'bg-purple-500' },
+  { id: 'donkey-black', kind: 'donkey', name: 'Lừa Đen', color: 'Đen', colorClass: 'bg-stone-900' },
+  { id: 'donkey-white', kind: 'donkey', name: 'Lừa Trắng', color: 'Trắng', colorClass: 'bg-stone-100' },
 ]
 
-export function createInitialCamels(): Camel[] {
+export function createInitialCamels(finishLine = DEFAULT_FINISH_LINE): Camel[] {
   return camelSeeds.map((camel) => ({
     ...camel,
-    position: 0,
+    position: camel.kind === 'donkey' ? finishLine : 0,
     stackId: null,
     stackIndex: 0,
     hasMovedThisLeg: false,
@@ -32,17 +46,18 @@ export function createInitialCamels(): Camel[] {
 }
 
 export function createInitialBoard(finishLine = DEFAULT_FINISH_LINE): BoardSpace[] {
-  const startingStack = camelSeeds.map((camel) => camel.id)
+  const startingRacers = camelSeeds.filter((camel) => camel.kind === 'racer').map((camel) => camel.id)
+  const startingDonkeys = camelSeeds.filter((camel) => camel.kind === 'donkey').map((camel) => camel.id)
 
   return Array.from({ length: finishLine + 1 }, (_, index) => ({
     index,
-    camels: index === 0 ? startingStack : [],
+    camels: index === 0 ? startingRacers : index === finishLine ? startingDonkeys : [],
     trap: null,
   }))
 }
 
 export function createInitialLegBetTickets(): LegBetTicket[] {
-  return camelSeeds.flatMap((camel) =>
+  return camelSeeds.filter((camel): camel is typeof camel & { id: RacingCamelId; kind: 'racer' } => camel.kind === 'racer').flatMap((camel) =>
     [5, 3, 2].map((value, index) => ({
       id: `${camel.id}-${value}-${index}`,
       camelId: camel.id,
@@ -58,7 +73,7 @@ export function createInitialGameState(
   finishLine = DEFAULT_FINISH_LINE,
 ): GameState {
   const players = createPlayers(playerSetups)
-  const camels = createInitialCamels()
+  const camels = createInitialCamels(finishLine)
 
   return {
     players,
@@ -82,7 +97,7 @@ export function createInitialGameState(
 
 export const createInitialGame = createInitialGameState
 
-export function getCamelRanking(gameState: GameState): Camel[] {
+export function getCamelRanking(gameState: GameState): RacingCamel[] {
   const boardPositionByCamel = new Map<CamelId, number>()
 
   gameState.board.forEach((space) => {
@@ -93,7 +108,7 @@ export function getCamelRanking(gameState: GameState): Camel[] {
 
   // Position decides first. Stack height only breaks ties for horses that are
   // actually members of the same stack; co-located independent horses stay tied.
-  return [...gameState.camels].sort((left, right) => {
+  return gameState.camels.filter(isRacingCamel).sort((left, right) => {
     const leftPosition = boardPositionByCamel.get(left.id) ?? left.position
     const rightPosition = boardPositionByCamel.get(right.id) ?? right.position
 

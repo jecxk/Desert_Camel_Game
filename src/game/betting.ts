@@ -4,7 +4,7 @@ import {
   createInitialLegBetTickets,
   getCamelRanking,
 } from './createInitialGame'
-import type { CamelId, GameState, LegBetResult, LegBetTicket } from '../types/game'
+import type { GameState, LegBetResult, LegBetTicket, RacingCamelId } from '../types/game'
 
 export function initializeLegBetTickets(): LegBetTicket[] {
   return createInitialLegBetTickets()
@@ -13,7 +13,7 @@ export function initializeLegBetTickets(): LegBetTicket[] {
 export function takeLegBetTicket(
   gameState: GameState,
   playerId: string,
-  camelId: CamelId,
+  camelId: RacingCamelId,
 ): GameState {
   if (gameState.gamePhase !== 'playing') {
     return gameState
@@ -137,7 +137,7 @@ export function resetLegForNextRound(gameState: GameState): GameState {
   )
 }
 
-function getHighestAvailableTicket(gameState: GameState, camelId: CamelId): LegBetTicket | null {
+function getHighestAvailableTicket(gameState: GameState, camelId: RacingCamelId): LegBetTicket | null {
   return (
     gameState.legBetTickets
       .filter((ticket) => ticket.camelId === camelId && ticket.takenByPlayerId === null)

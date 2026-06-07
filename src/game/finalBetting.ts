@@ -1,12 +1,12 @@
 import { addGameLog, advanceToNextPlayer, getCamelRanking } from './createInitialGame'
 import { scoreLegBetsForCurrentState } from './betting'
 import type {
-  Camel,
-  CamelId,
   FinalBet,
   FinalBetResult,
   FinalBetType,
   GameState,
+  RacingCamel,
+  RacingCamelId,
 } from '../types/game'
 
 const FINAL_REWARDS = [8, 5, 3, 2]
@@ -14,7 +14,7 @@ const FINAL_REWARDS = [8, 5, 3, 2]
 export function placeFinalBet(
   gameState: GameState,
   playerId: string,
-  camelId: CamelId,
+  camelId: RacingCamelId,
   type: FinalBetType,
 ): GameState {
   if (gameState.gamePhase !== 'playing') {
@@ -109,23 +109,23 @@ export function scoreFinalBets(gameState: GameState): GameState {
   return winner ? addGameLog(withRevealLog, `${winner.name} thắng ván chơi.`, 'scoring') : withRevealLog
 }
 
-export function getFinalWinner(gameState: GameState): Camel {
+export function getFinalWinner(gameState: GameState): RacingCamel {
   return calculateFinalRanking(gameState)[0]
 }
 
-export function getFinalLoser(gameState: GameState): Camel {
+export function getFinalLoser(gameState: GameState): RacingCamel {
   const ranking = calculateFinalRanking(gameState)
   return ranking[ranking.length - 1]
 }
 
-export function calculateFinalRanking(gameState: GameState): Camel[] {
+export function calculateFinalRanking(gameState: GameState): RacingCamel[] {
   return getCamelRanking(gameState)
 }
 
 function scoreBetGroup(
   gameState: GameState,
   bets: FinalBet[],
-  correctCamelId: CamelId,
+  correctCamelId: RacingCamelId,
 ): FinalBetResult[] {
   let correctBetIndex = 0
 

@@ -21,9 +21,10 @@ import {
   scoreFinalBets,
 } from './finalBetting'
 import { moveCamel } from './movement'
-import type { BoardSpace, CamelId, GameState } from '../types/game'
+import type { BoardSpace, CamelId, GameState, RacingCamelId } from '../types/game'
 
-const camelIds: CamelId[] = ['red', 'blue', 'green', 'yellow', 'purple']
+const racingCamelIds: RacingCamelId[] = ['red', 'blue', 'green', 'yellow', 'purple']
+const camelIds: CamelId[] = [...racingCamelIds, 'donkey-black', 'donkey-white']
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -35,14 +36,16 @@ describe('initial game state', () => {
 
     expect(game.players).toHaveLength(3)
     expect(game.players.map((player) => player.coins)).toEqual([8, 8, 8])
-    expect(game.camels).toHaveLength(5)
-    expect(game.camels.every((camel) => camel.position === 0)).toBe(true)
+    expect(game.camels).toHaveLength(7)
+    expect(game.camels.filter((camel) => camel.kind === 'racer').every((camel) => camel.position === 0)).toBe(true)
+    expect(game.camels.filter((camel) => camel.kind === 'donkey').every((camel) => camel.position === 16)).toBe(true)
     expect(game.camels.every((camel) => camel.stackId === null && camel.stackIndex === 0)).toBe(true)
-    expect(stackIdsAt(game, 0)).toEqual(camelIds)
+    expect(stackIdsAt(game, 0)).toEqual(racingCamelIds)
+    expect(stackIdsAt(game, 16)).toEqual(['donkey-black', 'donkey-white'])
     expect(game.availableDice).toEqual(camelIds)
     expect(game.legBetTickets).toHaveLength(15)
 
-    for (const camelId of camelIds) {
+    for (const camelId of racingCamelIds) {
       expect(
         game.legBetTickets
           .filter((ticket) => ticket.camelId === camelId)
@@ -53,6 +56,12 @@ describe('initial game state', () => {
 })
 
 describe('camel ranking', () => {
+  it('never includes donkeys in race ranking', () => {
+    const game = createInitialGameState(['Anna', 'Ben'])
+
+    expect(getCamelRanking(game).map((camel) => camel.id)).toEqual(racingCamelIds)
+  })
+
   it('ranks a camel farther along the board higher', () => {
     const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
       0: ['green', 'yellow', 'purple'],
@@ -137,6 +146,31 @@ describe('camel movement and stacking', () => {
     expect(moved.camels.find((camel) => camel.id === 'blue')?.stackIndex).toBe(1)
     expect(moved.camels.find((camel) => camel.id === 'yellow')?.stackIndex).toBe(2)
   })
+
+  it('moves donkeys backward and clamps them at the start', () => {
+    const game = createInitialGameState(['Anna', 'Ben'])
+    const moved = moveCamel(game, 'donkey-black', 3)
+    const nearStart = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
+      0: ['red', 'blue', 'green', 'yellow', 'purple', 'donkey-white'],
+      1: ['donkey-black'],
+    })
+    const clamped = moveCamel(nearStart, 'donkey-black', 3)
+
+    expect(moved.camels.find((camel) => camel.id === 'donkey-black')?.position).toBe(13)
+    expect(clamped.camels.find((camel) => camel.id === 'donkey-black')?.position).toBe(0)
+  })
+
+  it('lets a donkey carry stacked horses away from the finish', () => {
+    const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
+      0: ['blue', 'green', 'yellow', 'purple', 'donkey-white'],
+      10: ['donkey-black', 'red'],
+    })
+    const moved = moveCamel(game, 'donkey-black', 2)
+
+    expect(stackIdsAt(moved, 10)).toEqual([])
+    expect(stackIdsAt(moved, 8)).toEqual(['donkey-black', 'red'])
+    expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(8)
+  })
 })
 
 describe('dice rolling', () => {
@@ -146,22 +180,40 @@ describe('dice rolling', () => {
     const result = rollDiceForCurrentPlayer(game)
 
     expect(result.diceRoll).toEqual({ camelId: 'red', value: 1 })
-    expect(result.gameState.availableDice).toEqual(['blue', 'green', 'yellow', 'purple'])
+    expect(result.gameState.availableDice).toEqual([
+      'blue',
+      'green',
+      'yellow',
+      'purple',
+      'donkey-black',
+      'donkey-white',
+    ])
     expect(result.gameState.camels.find((camel) => camel.id === 'red')?.hasMovedThisLeg).toBe(true)
     expect(result.gameState.players[0].coins).toBe(9)
     expect(result.gameState.currentPlayerIndex).toBe(1)
   })
 
-  it('ends the leg after all five dice are rolled', () => {
+  it('rolls a donkey die backward without ending the race', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const game = createInitialGameState(['Anna', 'Ben'])
+    const result = rollDiceForCurrentPlayer(game)
+
+    expect(result.diceRoll).toEqual({ camelId: 'donkey-white', value: 3 })
+    expect(result.gameState.camels.find((camel) => camel.id === 'donkey-white')?.position).toBe(13)
+    expect(result.gameState.gamePhase).toBe('playing')
+    expect(getCamelRanking(result.gameState).map((camel) => camel.id)).toEqual(racingCamelIds)
+  })
+
+  it('ends the leg after all seven dice are rolled', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     let game = createInitialGameState(['Anna', 'Ben'])
 
-    for (let roll = 0; roll < 5; roll += 1) {
+    for (let roll = 0; roll < 7; roll += 1) {
       game = rollDiceForCurrentPlayer(game).gameState
     }
 
     expect(game.availableDice).toHaveLength(0)
-    expect(game.rolledDiceThisLeg).toHaveLength(5)
+    expect(game.rolledDiceThisLeg).toHaveLength(7)
     expect(game.gamePhase).toBe('leg-scoring')
   })
 })

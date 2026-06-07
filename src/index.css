@@ -336,9 +336,17 @@ body {
 
 .race-camel-groups-3 .camel-token-track,
 .race-camel-groups-4 .camel-token-track,
-.race-camel-groups-5 .camel-token-track {
+.race-camel-groups-5 .camel-token-track,
+.race-camel-groups-6 .camel-token-track,
+.race-camel-groups-7 .camel-token-track {
   width: clamp(21px, 4vw, 36px);
   height: clamp(21px, 4vw, 36px);
+}
+
+.race-camel-groups-6 .camel-token-track,
+.race-camel-groups-7 .camel-token-track {
+  width: clamp(18px, 3.4vw, 30px);
+  height: clamp(18px, 3.4vw, 30px);
 }
 
 .camel-token-leader {

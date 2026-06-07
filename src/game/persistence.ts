@@ -6,11 +6,11 @@ import type {
   GameState,
   Player,
 } from '../types/game'
-import { createInitialCamels } from './createInitialGame'
+import { ALL_CAMEL_IDS, createInitialCamels } from './createInitialGame'
 
 export const SAVED_GAME_STORAGE_KEY = 'desert-camel-race.saved-game.v1'
 
-const validCamelIds = new Set<CamelId>(['red', 'blue', 'green', 'yellow', 'purple'])
+const validCamelIds = new Set<CamelId>(ALL_CAMEL_IDS)
 const validGamePhases = new Set<GamePhase>([
   'setup',
   'playing',
@@ -81,13 +81,13 @@ function hydrateGameState(value: unknown): GameState | null {
     return null
   }
   const baseGame = value as unknown as GameState
-  const camelMetadata = new Map(createInitialCamels().map((camel) => [camel.id, camel]))
+  const initialEntities = createInitialCamels(baseGame.finishLine)
+  const camelMetadata = new Map(initialEntities.map((camel) => [camel.id, camel]))
   const legacyStackByCamel = inferLegacyStacks(baseGame)
-
-  return {
-    ...baseGame,
-    players,
-    camels: baseGame.camels.map((camel) => ({
+  const savedCamelIds = new Set(baseGame.camels.map((camel) => camel.id))
+  const missingEntities = initialEntities.filter((camel) => !savedCamelIds.has(camel.id))
+  const camels = [
+    ...baseGame.camels.map((camel) => ({
       ...camel,
       ...(camelMetadata.get(camel.id) ?? {}),
       position: camel.position,
@@ -98,6 +98,38 @@ function hydrateGameState(value: unknown): GameState | null {
           : legacyStackByCamel.get(camel.id)?.stackIndex ?? 0,
       hasMovedThisLeg: camel.hasMovedThisLeg,
     })),
+    ...missingEntities,
+  ]
+  const board = baseGame.board.map((space) =>
+    space.index === baseGame.finishLine
+      ? {
+          ...space,
+          camels: [
+            ...space.camels,
+            ...missingEntities
+              .filter((camel) => camel.position === baseGame.finishLine)
+              .map((camel) => camel.id),
+          ],
+        }
+      : space,
+  )
+  const availableDice = [
+    ...baseGame.availableDice,
+    ...missingEntities
+      .filter(
+        (camel) =>
+          baseGame.gamePhase === 'playing' &&
+          !baseGame.rolledDiceThisLeg.some((roll) => roll.camelId === camel.id),
+      )
+      .map((camel) => camel.id),
+  ]
+
+  return {
+    ...baseGame,
+    players,
+    camels,
+    board,
+    availableDice,
     gameLog,
     lastLegScoringSummary: isRecord(value.lastLegScoringSummary) ? baseGame.lastLegScoringSummary : null,
     finalScoringSummary: isRecord(value.finalScoringSummary) ? baseGame.finalScoringSummary : null,

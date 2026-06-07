@@ -29,9 +29,15 @@ export function HowToPlayGuide() {
         </GuideSection>
 
         <GuideSection title="Tung xúc xắc" icon={<DiceExample />}>
-          <p>Một xúc xắc lạc đà còn lại sẽ được chọn ngẫu nhiên và đi 1, 2 hoặc 3 ô.</p>
-          <p>Mỗi lạc đà chỉ di chuyển một lần trong mỗi chặng. Người tung nhận 1 xu.</p>
+          <p>Một trong bảy xúc xắc còn lại được chọn ngẫu nhiên và đi 1, 2 hoặc 3 ô.</p>
+          <p>Mỗi lạc đà hoặc lừa chỉ di chuyển một lần trong mỗi chặng. Người tung nhận 1 xu.</p>
           <ExampleText>Ví dụ: Xanh Dương ra 2, đi hai ô và người tung nhận +1 xu.</ExampleText>
+        </GuideSection>
+
+        <GuideSection title="Lừa đi ngược" icon={<DonkeyExample />}>
+          <p>Hai chú lừa bắt đầu ở ô 16 và luôn di chuyển ngược về phía ô 0.</p>
+          <p>Lừa không được xếp hạng và không thể thắng, nhưng sẽ kéo mọi quân đang chồng phía trên đi lùi cùng.</p>
+          <ExampleText>Ví dụ: Đỏ đứng trên Lừa Đen. Khi Lừa Đen lùi 2 ô, Đỏ cũng bị kéo lùi 2 ô.</ExampleText>
         </GuideSection>
 
         <GuideSection title="Chồng lạc đà" icon={<StackExample />}>
@@ -59,7 +65,7 @@ export function HowToPlayGuide() {
         </GuideSection>
 
         <GuideSection title="Hết chặng" icon={<LegEndExample />}>
-          <p>Một chặng kết thúc sau khi cả năm xúc xắc lạc đà đã được tung.</p>
+          <p>Một chặng kết thúc sau khi cả bảy xúc xắc, gồm năm lạc đà và hai chú lừa, đã được tung.</p>
           <p>Cược chặng được tính điểm, xúc xắc trở lại tháp và chặng mới bắt đầu.</p>
           <ExampleText>Ví dụ: Sau khi Tím được tung, mọi xúc xắc đã dùng nên bắt đầu tính điểm chặng.</ExampleText>
         </GuideSection>
@@ -139,6 +145,14 @@ function StackExample() {
       <MiniCamel colorClass="bg-red-500" />
       <MiniCamel colorClass="bg-blue-500" />
       <MiniCamel colorClass="bg-yellow-400" />
+    </div>
+  )
+}
+
+function DonkeyExample() {
+  return (
+    <div className="grid h-12 w-12 place-items-center rounded-2xl bg-stone-200">
+      <img className="h-10 w-10 object-contain" src="/donkey_black.png" alt="" />
     </div>
   )
 }

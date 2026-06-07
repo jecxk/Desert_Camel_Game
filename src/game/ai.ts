@@ -1,17 +1,17 @@
 import { takeLegBetTicket } from './betting'
-import { getCamelRanking } from './createInitialGame'
+import { getCamelRanking, isRacingCamel } from './createInitialGame'
 import { rollDiceForCurrentPlayer } from './dice'
 import { placeFinalBet } from './finalBetting'
-import type { CamelId, GameState, Player } from '../types/game'
+import type { GameState, Player, RacingCamelId } from '../types/game'
 
 export type AIAction =
   | { type: 'roll' }
-  | { type: 'leg-bet'; camelId: CamelId }
-  | { type: 'final-winner'; camelId: CamelId }
-  | { type: 'final-loser'; camelId: CamelId }
+  | { type: 'leg-bet'; camelId: RacingCamelId }
+  | { type: 'final-winner'; camelId: RacingCamelId }
+  | { type: 'final-loser'; camelId: RacingCamelId }
 
 export interface AIOption {
-  camelId: CamelId
+  camelId: RacingCamelId
   score: number
   ticketValue?: number
 }
@@ -58,6 +58,7 @@ export function evaluateLegBetOptions(gameState: GameState): AIOption[] {
   const leader = ranking[0]
 
   return gameState.camels
+    .filter(isRacingCamel)
     .map((camel): AIOption | null => {
       const ticket = gameState.legBetTickets
         .filter((candidate) => candidate.camelId === camel.id && candidate.takenByPlayerId === null)

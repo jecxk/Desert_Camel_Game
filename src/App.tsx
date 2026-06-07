@@ -12,7 +12,7 @@ import {
   loadSavedGameState,
   saveGameState,
 } from './game/persistence'
-import type { AppView, CamelId, DiceRoll, FinalBetType, GameState, PlayerSetup } from './types/game'
+import type { AppView, DiceRoll, FinalBetType, GameState, PlayerSetup, RacingCamelId } from './types/game'
 
 interface Toast {
   id: number
@@ -114,7 +114,7 @@ function App() {
     setLastDiceRoll(null)
   }
 
-  function handleTakeLegBet(camelId: CamelId) {
+  function handleTakeLegBet(camelId: RacingCamelId) {
     commitGameAction(
       (currentGame) =>
         takeLegBetTicket(
@@ -126,7 +126,7 @@ function App() {
     )
   }
 
-  function handlePlaceFinalBet(camelId: CamelId, type: FinalBetType) {
+  function handlePlaceFinalBet(camelId: RacingCamelId, type: FinalBetType) {
     commitGameAction(
       (currentGame) =>
         placeFinalBet(

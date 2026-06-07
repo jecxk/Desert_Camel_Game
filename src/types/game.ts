@@ -1,5 +1,8 @@
 export type PlayerId = string
-export type CamelId = 'red' | 'blue' | 'green' | 'yellow' | 'purple'
+export type RacingCamelId = 'red' | 'blue' | 'green' | 'yellow' | 'purple'
+export type DonkeyId = 'donkey-black' | 'donkey-white'
+export type CamelId = RacingCamelId | DonkeyId
+export type CamelKind = 'racer' | 'donkey'
 
 export type AppView = 'setup' | 'game'
 export type GamePhase = 'setup' | 'playing' | 'leg-scoring' | 'final-scoring' | 'game-over'
@@ -13,7 +16,7 @@ export interface DiceRoll {
 
 export interface LegBetTicket {
   id: string
-  camelId: CamelId
+  camelId: RacingCamelId
   value: number
   takenByPlayerId: PlayerId | null
   takenOrder: number | null
@@ -21,7 +24,7 @@ export interface LegBetTicket {
 
 export interface FinalBet {
   playerId: PlayerId
-  camelId: CamelId
+  camelId: RacingCamelId
   type: FinalBetType
   order: number
 }
@@ -43,6 +46,7 @@ export interface PlayerSetup {
 
 export interface Camel {
   id: CamelId
+  kind: CamelKind
   name: string
   color: string
   colorClass: string
@@ -51,6 +55,8 @@ export interface Camel {
   stackIndex: number
   hasMovedThisLeg: boolean
 }
+
+export type RacingCamel = Camel & { id: RacingCamelId; kind: 'racer' }
 
 export interface BoardTrap {
   ownerPlayerId: PlayerId
@@ -74,7 +80,7 @@ export interface GameLogEntry {
 export interface LegBetResult {
   playerId: PlayerId
   playerName: string
-  camelId: CamelId
+  camelId: RacingCamelId
   camelName: string
   ticketValue: number
   rankingPosition: number
@@ -83,14 +89,14 @@ export interface LegBetResult {
 
 export interface LegScoringSummary {
   leg: number
-  ranking: CamelId[]
+  ranking: RacingCamelId[]
   results: LegBetResult[]
 }
 
 export interface FinalBetResult {
   playerId: PlayerId
   playerName: string
-  camelId: CamelId
+  camelId: RacingCamelId
   camelName: string
   type: FinalBetType
   order: number
@@ -99,9 +105,9 @@ export interface FinalBetResult {
 }
 
 export interface FinalScoringSummary {
-  finalRanking: CamelId[]
-  winnerCamelId: CamelId
-  loserCamelId: CamelId
+  finalRanking: RacingCamelId[]
+  winnerCamelId: RacingCamelId
+  loserCamelId: RacingCamelId
   winnerBetResults: FinalBetResult[]
   loserBetResults: FinalBetResult[]
   playerRanking: PlayerId[]

@@ -85,7 +85,7 @@ Leg bets predict which camel will lead when the current leg ends. A first-place 
 
 Final winner and final loser bets are semi-secret until the race ends. Earlier correct final bets score more coins. Incorrect final bets lose 1 coin.
 
-A leg ends after all five dice have been rolled. The race ends when any camel reaches or passes the finish line.
+A leg ends after all seven dice have been rolled: five racing camels and two reverse-moving donkeys. Donkeys are not ranked and cannot end or win the race. The race ends when a racing camel reaches or passes the finish line.
 
 ## Static Deployment
 
