@@ -27,24 +27,45 @@ export function removeCamelGroupFromStack(
   camelId: CamelId,
 ): CamelGroupRemoval {
   const sourceSpace = gameState.board.find((space) => space.camels.includes(camelId))
+  const movingCamel = gameState.camels.find((camel) => camel.id === camelId)
 
-  if (!sourceSpace) {
+  if (!sourceSpace || !movingCamel) {
     return {
       gameState,
       camelGroup: { camelIds: [], sourcePosition: 0 },
     }
   }
 
-  const stackIndex = sourceSpace.camels.indexOf(camelId)
-  const camelIds = sourceSpace.camels.slice(stackIndex)
-  const remainingCamelIds = sourceSpace.camels.slice(0, stackIndex)
+  const camelIds =
+    movingCamel.stackId === null
+      ? [camelId]
+      : gameState.camels
+          .filter(
+            (camel) =>
+              camel.position === sourceSpace.index &&
+              camel.stackId === movingCamel.stackId &&
+              camel.stackIndex >= movingCamel.stackIndex,
+          )
+          .sort((left, right) => left.stackIndex - right.stackIndex)
+          .map((camel) => camel.id)
+  const movingCamelIds = new Set(camelIds)
+  const remainingCamelIds = sourceSpace.camels.filter((candidateId) => !movingCamelIds.has(candidateId))
 
   const board = gameState.board.map((space) =>
     space.index === sourceSpace.index ? { ...space, camels: remainingCamelIds } : space,
   )
+  const camels = normalizeStack(
+    gameState.camels.map((camel) =>
+      movingCamelIds.has(camel.id)
+        ? { ...camel, stackId: null, stackIndex: 0 }
+        : camel,
+    ),
+    movingCamel.stackId,
+    remainingCamelIds,
+  )
 
   return {
-    gameState: syncCamelsToBoard({ ...gameState, board }),
+    gameState: syncCamelPositionsToBoard({ ...gameState, board, camels }),
     camelGroup: {
       camelIds,
       sourcePosition: sourceSpace.index,
@@ -58,14 +79,57 @@ export function placeCamelGroupOnDestination(
   destinationPosition: number,
 ): GameState {
   const safeDestination = Math.min(destinationPosition, gameState.finishLine)
+  const destinationSpace = gameState.board.find((space) => space.index === safeDestination)
+  const destinationCamelIds = destinationSpace?.camels ?? []
+  const camelById = new Map(gameState.camels.map((camel) => [camel.id, camel]))
+  const targetCamel = [...destinationCamelIds]
+    .map((camelId, boardOrder) => ({ camel: camelById.get(camelId), boardOrder }))
+    .filter((entry): entry is { camel: Camel; boardOrder: number } => Boolean(entry.camel))
+    .sort(
+      (left, right) =>
+        right.camel.stackIndex - left.camel.stackIndex || right.boardOrder - left.boardOrder,
+    )[0]?.camel
+  const destinationStackId = targetCamel?.stackId ?? (targetCamel ? createStackId(targetCamel.id, camelGroup.camelIds[0]) : null)
+  const destinationStackCamelIds =
+    targetCamel && destinationStackId
+      ? targetCamel.stackId
+        ? gameState.camels
+            .filter(
+              (camel) =>
+                camel.position === safeDestination && camel.stackId === targetCamel.stackId,
+            )
+            .sort((left, right) => left.stackIndex - right.stackIndex)
+            .map((camel) => camel.id)
+        : [targetCamel.id]
+      : []
+  const movingStackId =
+    destinationStackId ?? (camelGroup.camelIds.length > 1 ? createStackId(camelGroup.camelIds[0], 'moving') : null)
+  const stackIndexByCamel = new Map<CamelId, number>()
+
+  destinationStackCamelIds.forEach((camelId, stackIndex) => {
+    stackIndexByCamel.set(camelId, stackIndex)
+  })
+  camelGroup.camelIds.forEach((camelId, index) => {
+    stackIndexByCamel.set(camelId, destinationStackCamelIds.length + index)
+  })
 
   const board = gameState.board.map((space) =>
     space.index === safeDestination
       ? { ...space, camels: [...space.camels, ...camelGroup.camelIds] }
       : space,
   )
+  const affectedCamelIds = new Set([...destinationStackCamelIds, ...camelGroup.camelIds])
+  const camels = gameState.camels.map((camel) =>
+    affectedCamelIds.has(camel.id)
+      ? {
+          ...camel,
+          stackId: movingStackId,
+          stackIndex: stackIndexByCamel.get(camel.id) ?? 0,
+        }
+      : camel,
+  )
 
-  return syncCamelsToBoard({ ...gameState, board })
+  return syncCamelPositionsToBoard({ ...gameState, board, camels })
 }
 
 export function hasAnyCamelFinished(gameState: GameState): boolean {
@@ -122,12 +186,12 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
     : loggedState
 }
 
-function syncCamelsToBoard(gameState: GameState): GameState {
-  const camelPositions = new Map<CamelId, { position: number; stackIndex: number }>()
+function syncCamelPositionsToBoard(gameState: GameState): GameState {
+  const camelPositions = new Map<CamelId, number>()
 
   gameState.board.forEach((space) => {
-    space.camels.forEach((camelId, stackIndex) => {
-      camelPositions.set(camelId, { position: space.index, stackIndex })
+    space.camels.forEach((camelId) => {
+      camelPositions.set(camelId, space.index)
     })
   })
 
@@ -135,9 +199,41 @@ function syncCamelsToBoard(gameState: GameState): GameState {
     ...gameState,
     camels: gameState.camels.map((camel) => ({
       ...camel,
-      ...(camelPositions.get(camel.id) ?? {}),
+      position: camelPositions.get(camel.id) ?? camel.position,
     })),
   }
+}
+
+function normalizeStack(
+  camels: Camel[],
+  stackId: string | null,
+  remainingCamelIds: CamelId[],
+): Camel[] {
+  if (!stackId) {
+    return camels
+  }
+
+  const remainingStackMembers = camels
+    .filter((camel) => remainingCamelIds.includes(camel.id) && camel.stackId === stackId)
+    .sort((left, right) => left.stackIndex - right.stackIndex)
+  const normalizedStackId = remainingStackMembers.length > 1 ? stackId : null
+  const stackIndexByCamel = new Map(
+    remainingStackMembers.map((camel, stackIndex) => [camel.id, stackIndex]),
+  )
+
+  return camels.map((camel) =>
+    stackIndexByCamel.has(camel.id)
+      ? {
+          ...camel,
+          stackId: normalizedStackId,
+          stackIndex: stackIndexByCamel.get(camel.id) ?? 0,
+        }
+      : camel,
+  )
+}
+
+function createStackId(lowerCamelId: CamelId, upperCamelId: CamelId | 'moving'): string {
+  return `stack-${lowerCamelId}-${upperCamelId}`
 }
 
 function getCamelName(gameState: GameState, camelId: CamelId): string {

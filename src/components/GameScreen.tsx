@@ -11,7 +11,7 @@ import type {
   LegBetResult,
 } from '../types/game'
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 interface GameScreenProps {
   game: GameState
@@ -57,7 +57,7 @@ export function GameScreen({
   const canAct = game.gamePhase === 'playing' && !isAITurn
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#dfb25f] text-stone-950">
+    <main className="game-screen min-h-screen overflow-x-hidden text-stone-950">
       <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-4 lg:grid-cols-[300px_minmax(0,1fr)_360px]">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#fff4d7] px-5 py-4 shadow-[0_14px_40px_rgba(77,45,18,0.2)] lg:col-span-3">
           <div>
@@ -360,49 +360,88 @@ function RaceBoard({
   lastCamelId?: Camel['id']
   movingCamelId?: Camel['id']
 }) {
+  const spaceCount = game.board.length
+
   return (
-    <div className="rounded-[2rem] bg-[#d49b4e] p-3 shadow-inner">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-9">
+    <div className="race-board-shell">
+      <div className="race-board" aria-label="Đường đua vòng tròn">
+        <div className="race-track-ring" aria-hidden="true" />
+
+        <div className="race-board-center" aria-hidden="true">
+          <div className="center-sun" />
+          <img className="center-pyramid center-pyramid-back" src="/pyramid.png" alt="" />
+          <img className="center-pyramid center-pyramid-front" src="/pyramid.png" alt="" />
+          <img className="center-oasis" src="/oasis.png" alt="" />
+          <img className="center-palm" src="/coconut.png" alt="" />
+          <img className="center-cactus" src="/cactus.png" alt="" />
+          <div className="center-banner">
+            <span>CAMEL UP</span>
+            <small>DESERT CUP</small>
+          </div>
+        </div>
+
         {game.board.map((space) => {
           const camels = space.camels
             .map((camelId) => camelById.get(camelId))
             .filter((camel): camel is Camel => Boolean(camel))
           const containsLeader = camels.some((camel) => camel.id === leadingCamelId)
           const containsLast = camels.some((camel) => camel.id === lastCamelId)
+          const visualGroups = getCamelVisualGroups(camels)
+          const angle = -90 + (space.index / spaceCount) * 360
+          const positionStyle = {
+            '--space-x': `${50 + Math.cos((angle * Math.PI) / 180) * 43}%`,
+            '--space-y': `${50 + Math.sin((angle * Math.PI) / 180) * 43}%`,
+          } as CSSProperties
 
           return (
             <div
               key={space.index}
-              className={`relative flex min-h-36 flex-col justify-between rounded-2xl border bg-[#ffe8ad] p-2 shadow-sm ${
+              style={positionStyle}
+              className={`race-space ${
                 space.index === game.finishLine
-                  ? 'border-stone-950 bg-[repeating-linear-gradient(45deg,#fff2c5_0_8px,#f4d37d_8px_16px)]'
+                  ? 'race-space-finish'
                   : containsLeader
-                    ? 'border-emerald-600 ring-4 ring-emerald-300/60'
+                    ? 'race-space-leader'
                     : containsLast
-                      ? 'border-rose-500 ring-4 ring-rose-200/80'
-                      : 'border-stone-900/15'
+                      ? 'race-space-last'
+                      : ''
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="rounded-full bg-white/80 px-2 py-1 text-xs font-black">
-                  {space.index === 0 ? 'Xuất phát 0' : space.index}
-                </span>
+              <div className="race-space-label">
+                <span>{space.index}</span>
+                {space.index === 0 && <small>START</small>}
                 {space.index === game.finishLine && (
-                  <span className="rounded-full bg-stone-950 px-2 py-1 text-xs font-black text-amber-100">
-                    Đích
-                  </span>
+                  <small>FINISH</small>
                 )}
               </div>
-              <div className="flex min-h-24 flex-col-reverse items-center justify-end gap-1.5">
-                {camels.map((camel) => (
-                  <CamelToken
-                    key={camel.id}
-                    camel={camel}
-                    isLeader={camel.id === leadingCamelId}
-                    isLast={camel.id === lastCamelId}
-                    isMoving={camel.id === movingCamelId}
-                  />
-                ))}
+              <div className={`race-camel-groups race-camel-groups-${visualGroups.length}`}>
+                {visualGroups.map((group, groupIndex) => {
+                  const formationPosition = getFormationPosition(visualGroups.length, groupIndex)
+                  const isRealStack = group.length > 1 && group[0].stackId !== null
+
+                  return (
+                    <div
+                      key={group[0].stackId ?? group[0].id}
+                      className={`race-camel-group ${isRealStack ? 'race-camel-group-stacked' : ''}`}
+                      style={{
+                        '--group-x': `${formationPosition.x}%`,
+                        '--group-y': `${formationPosition.y}%`,
+                      } as CSSProperties}
+                    >
+                      {group.map((camel, stackIndex) => (
+                        <CamelToken
+                          key={camel.id}
+                          camel={camel}
+                          isLeader={camel.id === leadingCamelId}
+                          isLast={camel.id === lastCamelId}
+                          isMoving={camel.id === movingCamelId}
+                          size="track"
+                          stackIndex={isRealStack ? stackIndex : 0}
+                        />
+                      ))}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )
@@ -793,30 +832,66 @@ function CamelToken({
   isLast = false,
   isMoving = false,
   size = 'normal',
+  stackIndex = 0,
 }: {
   camel: Camel
   isLeader?: boolean
   isLast?: boolean
   isMoving?: boolean
-  size?: 'normal' | 'small'
+  size?: 'normal' | 'small' | 'track'
+  stackIndex?: number
 }) {
-  const dimensions = size === 'small' ? 'h-6 w-12' : 'h-8 w-16'
+  const dimensions = {
+    small: 'camel-token-small',
+    normal: 'camel-token-normal',
+    track: 'camel-token-track',
+  }[size]
 
   return (
     <div
-      className={`relative ${dimensions} rounded-full border-2 border-stone-900 shadow-[0_2px_0_rgba(0,0,0,0.25)] ${camel.colorClass} ${
+      className={`camel-token ${dimensions} ${
         isMoving ? 'camel-hop' : ''
-      } ${isLeader ? 'ring-4 ring-emerald-300' : ''} ${isLast ? 'ring-4 ring-rose-200' : ''}`}
+      } ${isLeader ? 'camel-token-leader' : ''} ${isLast ? 'camel-token-last' : ''}`}
+      style={{ zIndex: stackIndex + 1 }}
       title={`Lạc đà ${camel.name}`}
     >
-      <span className="absolute left-2 top-[-7px] h-4 w-5 rounded-t-full border-2 border-b-0 border-stone-900 bg-inherit" />
-      <span className="absolute left-7 top-[-8px] h-5 w-6 rounded-t-full border-2 border-b-0 border-stone-900 bg-inherit" />
-      <span className="absolute right-[-8px] top-1 h-5 w-5 rounded-full border-2 border-stone-900 bg-inherit" />
-      <span className="absolute right-[-5px] top-2 h-1.5 w-1.5 rounded-full bg-stone-950" />
-      <span className="absolute bottom-[-6px] left-3 h-2 w-2 rounded-b border-x-2 border-b-2 border-stone-900 bg-inherit" />
-      <span className="absolute bottom-[-6px] right-3 h-2 w-2 rounded-b border-x-2 border-b-2 border-stone-900 bg-inherit" />
+      <img src={`/horse_${camel.id}.png`} alt="" draggable={false} />
     </div>
   )
+}
+
+function getCamelVisualGroups(camels: Camel[]): Camel[][] {
+  const groups = new Map<string, Camel[]>()
+
+  camels.forEach((camel) => {
+    const groupKey = camel.stackId ?? `independent-${camel.id}`
+    const group = groups.get(groupKey) ?? []
+
+    group.push(camel)
+    groups.set(groupKey, group)
+  })
+
+  return [...groups.values()].map((group) =>
+    [...group].sort((left, right) => left.stackIndex - right.stackIndex),
+  )
+}
+
+function getFormationPosition(count: number, index: number): { x: number; y: number } {
+  const formations: Record<number, Array<{ x: number; y: number }>> = {
+    1: [{ x: 50, y: 62 }],
+    2: [{ x: 30, y: 62 }, { x: 70, y: 62 }],
+    3: [{ x: 50, y: 40 }, { x: 27, y: 72 }, { x: 73, y: 72 }],
+    4: [{ x: 28, y: 43 }, { x: 72, y: 43 }, { x: 28, y: 76 }, { x: 72, y: 76 }],
+    5: [
+      { x: 50, y: 34 },
+      { x: 24, y: 57 },
+      { x: 76, y: 57 },
+      { x: 34, y: 80 },
+      { x: 66, y: 80 },
+    ],
+  }
+
+  return formations[Math.min(count, 5)]?.[index] ?? { x: 50, y: 62 }
 }
 
 function DiceChip({ camel }: { camel: Camel | undefined }) {

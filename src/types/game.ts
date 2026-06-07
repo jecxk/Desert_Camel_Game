@@ -47,6 +47,7 @@ export interface Camel {
   color: string
   colorClass: string
   position: number
+  stackId: string | null
   stackIndex: number
   hasMovedThisLeg: boolean
 }

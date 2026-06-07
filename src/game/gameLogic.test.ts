@@ -37,6 +37,8 @@ describe('initial game state', () => {
     expect(game.players.map((player) => player.coins)).toEqual([8, 8, 8])
     expect(game.camels).toHaveLength(5)
     expect(game.camels.every((camel) => camel.position === 0)).toBe(true)
+    expect(game.camels.every((camel) => camel.stackId === null && camel.stackIndex === 0)).toBe(true)
+    expect(stackIdsAt(game, 0)).toEqual(camelIds)
     expect(game.availableDice).toEqual(camelIds)
     expect(game.legBetTickets).toHaveLength(15)
 
@@ -85,6 +87,18 @@ describe('camel ranking', () => {
 })
 
 describe('camel movement and stacking', () => {
+  it('moves one starting horse without carrying the other co-located horses', () => {
+    const game = createInitialGameState(['Anna', 'Ben'])
+    const moved = moveCamel(game, 'red', 2)
+
+    expect(stackIdsAt(moved, 0)).toEqual(['blue', 'green', 'yellow', 'purple'])
+    expect(stackIdsAt(moved, 2)).toEqual(['red'])
+    expect(moved.camels.find((camel) => camel.id === 'red')).toMatchObject({
+      stackId: null,
+      stackIndex: 0,
+    })
+  })
+
   it('moves a single camel to an empty destination', () => {
     const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
       0: ['red'],
@@ -95,6 +109,19 @@ describe('camel movement and stacking', () => {
     expect(stackIdsAt(moved, 0)).toEqual([])
     expect(stackIdsAt(moved, 2)).toEqual(['red'])
     expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(2)
+  })
+
+  it('creates a real stack only after landing on an occupied position', () => {
+    const game = moveCamel(createInitialGameState(['Anna', 'Ben']), 'red', 2)
+    const moved = moveCamel(game, 'blue', 2)
+    const red = moved.camels.find((camel) => camel.id === 'red')
+    const blue = moved.camels.find((camel) => camel.id === 'blue')
+
+    expect(stackIdsAt(moved, 2)).toEqual(['red', 'blue'])
+    expect(red?.stackId).not.toBeNull()
+    expect(blue?.stackId).toBe(red?.stackId)
+    expect(red?.stackIndex).toBe(0)
+    expect(blue?.stackIndex).toBe(1)
   })
 
   it('carries camels above, leaves camels below, and lands on top preserving order', () => {
@@ -355,11 +382,18 @@ function withBoardStacks(gameState: GameState, stacks: Record<number, CamelId[]>
     ...space,
     camels: stacks[space.index] ? [...stacks[space.index]] : [],
   }))
-  const positionByCamel = new Map<CamelId, { position: number; stackIndex: number }>()
+  const positionByCamel = new Map<
+    CamelId,
+    { position: number; stackId: string | null; stackIndex: number }
+  >()
 
   board.forEach((space) => {
     space.camels.forEach((camelId, stackIndex) => {
-      positionByCamel.set(camelId, { position: space.index, stackIndex })
+      positionByCamel.set(camelId, {
+        position: space.index,
+        stackId: space.camels.length > 1 ? `test-stack-${space.index}` : null,
+        stackIndex: space.camels.length > 1 ? stackIndex : 0,
+      })
     })
   })
 

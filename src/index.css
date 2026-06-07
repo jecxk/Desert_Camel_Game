@@ -3,7 +3,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #ddb15c;
+  background: #d79b3b url("/background.png") center top / cover fixed;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
@@ -57,4 +57,328 @@ body {
 
 .camel-hop {
   animation: camel-hop 700ms ease-in-out;
+}
+
+.game-screen {
+  background:
+    linear-gradient(rgba(222, 172, 85, 0.28), rgba(211, 143, 53, 0.34)),
+    url("/background.png") center top / cover fixed;
+}
+
+.race-board-shell {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid rgba(111, 63, 19, 0.35);
+  border-radius: 2rem;
+  background:
+    linear-gradient(rgba(255, 217, 139, 0.12), rgba(201, 126, 37, 0.12)),
+    url("/background.png") center / cover;
+  box-shadow:
+    inset 0 0 40px rgba(111, 63, 19, 0.2),
+    0 10px 24px rgba(90, 50, 13, 0.18);
+}
+
+.race-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+
+.race-track-ring {
+  position: absolute;
+  inset: 8%;
+  z-index: -1;
+  border: clamp(44px, 7vw, 78px) solid rgba(181, 105, 35, 0.54);
+  border-radius: 50%;
+  background: rgba(255, 213, 117, 0.28);
+  box-shadow:
+    0 0 0 3px rgba(116, 68, 25, 0.22),
+    inset 0 0 0 3px rgba(116, 68, 25, 0.18),
+    inset 0 12px 30px rgba(139, 77, 20, 0.14);
+}
+
+.race-track-ring::after {
+  position: absolute;
+  inset: -30px;
+  border: 2px dashed rgba(105, 61, 24, 0.2);
+  border-radius: 50%;
+  content: "";
+}
+
+.race-board-center {
+  position: absolute;
+  inset: 25%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 237, 170, 0.7), rgba(237, 172, 65, 0.18) 66%, transparent 67%);
+  pointer-events: none;
+}
+
+.center-sun {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 74%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 234, 134, 0.72), rgba(255, 215, 93, 0.08) 68%);
+}
+
+.center-oasis,
+.center-pyramid,
+.center-palm,
+.center-cactus {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 7px 5px rgba(86, 48, 15, 0.22));
+}
+
+.center-oasis {
+  left: 50%;
+  bottom: 6%;
+  z-index: 4;
+  width: 58%;
+  transform: translateX(-50%);
+}
+
+.center-pyramid {
+  z-index: 1;
+}
+
+.center-pyramid-back {
+  left: 16%;
+  top: 11%;
+  width: 36%;
+}
+
+.center-pyramid-front {
+  right: 13%;
+  top: 20%;
+  width: 29%;
+}
+
+.center-palm {
+  left: 3%;
+  bottom: 12%;
+  z-index: 3;
+  width: 27%;
+}
+
+.center-cactus {
+  right: 7%;
+  bottom: 18%;
+  z-index: 3;
+  width: 17%;
+}
+
+.center-banner {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 5;
+  display: grid;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  color: #7c2d12;
+  font-weight: 1000;
+  line-height: 0.85;
+  text-align: center;
+  text-shadow:
+    0 2px 0 #fff0b0,
+    0 4px 0 rgba(116, 61, 16, 0.18);
+}
+
+.center-banner span {
+  font-size: clamp(1rem, 4vw, 2.75rem);
+  letter-spacing: 0.03em;
+}
+
+.center-banner small {
+  margin-top: 0.45rem;
+  font-size: clamp(0.35rem, 1vw, 0.65rem);
+  letter-spacing: 0.22em;
+}
+
+.race-space {
+  position: absolute;
+  left: var(--space-x);
+  top: var(--space-y);
+  z-index: 10;
+  display: flex;
+  width: clamp(54px, 12%, 108px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(101, 58, 21, 0.44);
+  border-radius: 24% 24% 32% 32%;
+  background:
+    linear-gradient(145deg, rgba(255, 250, 209, 0.94), rgba(238, 184, 85, 0.96)),
+    url("/background.png") center / 300%;
+  box-shadow:
+    0 4px 0 rgba(126, 70, 19, 0.35),
+    0 8px 12px rgba(83, 46, 15, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.race-space::before {
+  position: absolute;
+  inset: 7%;
+  border: 1px dashed rgba(113, 65, 23, 0.22);
+  border-radius: 20%;
+  content: "";
+}
+
+.race-space-leader {
+  border-color: #15803d;
+  box-shadow:
+    0 4px 0 #166534,
+    0 0 0 4px rgba(134, 239, 172, 0.7);
+}
+
+.race-space-last {
+  border-color: #e11d48;
+  box-shadow:
+    0 4px 0 #9f1239,
+    0 0 0 4px rgba(254, 205, 211, 0.72);
+}
+
+.race-space-finish {
+  border-color: #292524;
+  background:
+    repeating-conic-gradient(#292524 0 25%, #fff8df 0 50%) 50% / 16px 16px;
+  box-shadow:
+    0 4px 0 #292524,
+    0 0 0 4px rgba(255, 247, 214, 0.8);
+}
+
+.race-space-label {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  z-index: 20;
+  display: flex;
+  min-width: 24px;
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid rgba(88, 48, 15, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 249, 224, 0.92);
+  padding: 1px 5px;
+  color: #3f2613;
+  font-size: clamp(0.55rem, 1.3vw, 0.72rem);
+  font-weight: 1000;
+  line-height: 1.2;
+  box-shadow: 0 1px 3px rgba(85, 46, 12, 0.16);
+}
+
+.race-space-label small {
+  font-size: 0.43rem;
+  letter-spacing: 0.04em;
+}
+
+.race-camel-groups {
+  position: absolute;
+  inset: 12% 4% 3%;
+  z-index: 5;
+}
+
+.race-camel-group {
+  position: absolute;
+  left: var(--group-x);
+  top: var(--group-y);
+  display: flex;
+  transform: translate(-50%, -50%);
+  flex-direction: column-reverse;
+  align-items: center;
+}
+
+.camel-token {
+  position: relative;
+  flex: none;
+  border-radius: 45%;
+  filter: drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+}
+
+.camel-token img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.camel-token-small {
+  width: 3rem;
+  height: 2.8rem;
+}
+
+.camel-token-normal {
+  width: 4rem;
+  height: 3.8rem;
+}
+
+.camel-token-track {
+  width: clamp(30px, 5.8vw, 54px);
+  height: clamp(30px, 5.8vw, 54px);
+}
+
+.race-camel-group-stacked .camel-token-track {
+  margin-top: clamp(-23px, -2.8vw, -13px);
+}
+
+.race-camel-group-stacked .camel-token-track:first-child {
+  margin-top: 0;
+}
+
+.race-camel-groups-3 .camel-token-track,
+.race-camel-groups-4 .camel-token-track,
+.race-camel-groups-5 .camel-token-track {
+  width: clamp(21px, 4vw, 36px);
+  height: clamp(21px, 4vw, 36px);
+}
+
+.camel-token-leader {
+  filter:
+    drop-shadow(0 0 3px #86efac)
+    drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+}
+
+.camel-token-last {
+  filter:
+    drop-shadow(0 0 3px #fecdd3)
+    drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+}
+
+@media (max-width: 640px) {
+  .race-board-shell {
+    margin-inline: -0.5rem;
+    border-radius: 1.25rem;
+  }
+
+  .race-track-ring {
+    inset: 9%;
+    border-width: 40px;
+  }
+
+  .race-space {
+    width: 52px;
+  }
+
+  .race-space-label small {
+    display: none;
+  }
+
+  .center-banner span {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camel-hop {
+    animation: none;
+  }
 }

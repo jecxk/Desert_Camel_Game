@@ -22,10 +22,11 @@ const camelSeeds: Array<Pick<Camel, 'id' | 'name' | 'color' | 'colorClass'>> = [
 ]
 
 export function createInitialCamels(): Camel[] {
-  return camelSeeds.map((camel, stackIndex) => ({
+  return camelSeeds.map((camel) => ({
     ...camel,
     position: 0,
-    stackIndex,
+    stackId: null,
+    stackIndex: 0,
     hasMovedThisLeg: false,
   }))
 }
@@ -82,31 +83,29 @@ export function createInitialGameState(
 export const createInitialGame = createInitialGameState
 
 export function getCamelRanking(gameState: GameState): Camel[] {
-  const stackOrderByCamel = new Map<CamelId, { position: number; stackIndex: number }>()
+  const boardPositionByCamel = new Map<CamelId, number>()
 
   gameState.board.forEach((space) => {
-    space.camels.forEach((camelId, stackIndex) => {
-      stackOrderByCamel.set(camelId, { position: space.index, stackIndex })
+    space.camels.forEach((camelId) => {
+      boardPositionByCamel.set(camelId, space.index)
     })
   })
 
-  // Ranking is board position first, then stack height. A higher stack index means
-  // the camel sits above the others on that space, so it ranks ahead of them.
+  // Position decides first. Stack height only breaks ties for horses that are
+  // actually members of the same stack; co-located independent horses stay tied.
   return [...gameState.camels].sort((left, right) => {
-    const leftOrder = stackOrderByCamel.get(left.id) ?? {
-      position: left.position,
-      stackIndex: left.stackIndex,
-    }
-    const rightOrder = stackOrderByCamel.get(right.id) ?? {
-      position: right.position,
-      stackIndex: right.stackIndex,
+    const leftPosition = boardPositionByCamel.get(left.id) ?? left.position
+    const rightPosition = boardPositionByCamel.get(right.id) ?? right.position
+
+    if (rightPosition !== leftPosition) {
+      return rightPosition - leftPosition
     }
 
-    if (rightOrder.position !== leftOrder.position) {
-      return rightOrder.position - leftOrder.position
+    if (left.stackId !== null && left.stackId === right.stackId) {
+      return right.stackIndex - left.stackIndex
     }
 
-    return rightOrder.stackIndex - leftOrder.stackIndex
+    return 0
   })
 }
 

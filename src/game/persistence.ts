@@ -82,6 +82,7 @@ function hydrateGameState(value: unknown): GameState | null {
   }
   const baseGame = value as unknown as GameState
   const camelMetadata = new Map(createInitialCamels().map((camel) => [camel.id, camel]))
+  const legacyStackByCamel = inferLegacyStacks(baseGame)
 
   return {
     ...baseGame,
@@ -90,7 +91,11 @@ function hydrateGameState(value: unknown): GameState | null {
       ...camel,
       ...(camelMetadata.get(camel.id) ?? {}),
       position: camel.position,
-      stackIndex: camel.stackIndex,
+      stackId: typeof camel.stackId === 'string' ? camel.stackId : legacyStackByCamel.get(camel.id)?.stackId ?? null,
+      stackIndex:
+        typeof camel.stackId === 'string'
+          ? camel.stackIndex
+          : legacyStackByCamel.get(camel.id)?.stackIndex ?? 0,
       hasMovedThisLeg: camel.hasMovedThisLeg,
     })),
     gameLog,
@@ -98,6 +103,25 @@ function hydrateGameState(value: unknown): GameState | null {
     finalScoringSummary: isRecord(value.finalScoringSummary) ? baseGame.finalScoringSummary : null,
     winner: isRecord(value.winner) ? baseGame.winner : null,
   }
+}
+
+function inferLegacyStacks(gameState: GameState): Map<CamelId, { stackId: string; stackIndex: number }> {
+  const stacks = new Map<CamelId, { stackId: string; stackIndex: number }>()
+
+  gameState.board.forEach((space) => {
+    if (space.index === 0 || space.camels.length < 2) {
+      return
+    }
+
+    space.camels.forEach((camelId, stackIndex) => {
+      stacks.set(camelId, {
+        stackId: `legacy-stack-${space.index}`,
+        stackIndex,
+      })
+    })
+  })
+
+  return stacks
 }
 
 function hydratePlayers(value: unknown[]): Player[] | null {
