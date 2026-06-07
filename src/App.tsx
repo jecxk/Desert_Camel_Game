@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { DiceRollModal } from './components/DiceRollModal'
 import { GameScreen } from './components/GameScreen'
 import { HomeScreen } from './components/HomeScreen'
 import { performAIAction } from './game/ai'
@@ -19,6 +20,13 @@ interface Toast {
   message: string
 }
 
+interface PendingDiceRoll {
+  previousGame: GameState
+  nextGame: GameState
+  diceRoll: DiceRoll
+  availableDice: GameState['camels']
+}
+
 function App() {
   const [view, setView] = useState<AppView>('setup')
   const [game, setGame] = useState<GameState | null>(null)
@@ -26,6 +34,8 @@ function App() {
   const [lastDiceRoll, setLastDiceRoll] = useState<DiceRoll | null>(null)
   const [hasSavedGame, setHasSavedGame] = useState(() => hasSavedGameState())
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [pendingDiceRoll, setPendingDiceRoll] = useState<PendingDiceRoll | null>(null)
+  const pendingDiceRollRef = useRef<PendingDiceRoll | null>(null)
 
   const currentPlayer = game?.players[game.currentPlayerIndex]
   const isAITurn = Boolean(currentPlayer?.isAI && game?.gamePhase === 'playing')
@@ -37,6 +47,11 @@ function App() {
     window.setTimeout(() => {
       setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== id))
     }, 2800)
+  }, [])
+
+  const closeDiceRollModal = useCallback(() => {
+    pendingDiceRollRef.current = null
+    setPendingDiceRoll(null)
   }, [])
 
   const commitGameAction = useCallback(
@@ -76,6 +91,7 @@ function App() {
     setGame(nextGame)
     setUndoGame(null)
     setLastDiceRoll(null)
+    closeDiceRollModal()
     setView('game')
     saveGameState(nextGame)
     setHasSavedGame(true)
@@ -95,19 +111,65 @@ function App() {
     setGame(savedGame)
     setUndoGame(null)
     setLastDiceRoll(null)
+    closeDiceRollModal()
     setView('game')
     setHasSavedGame(true)
     showToast('Đã tải ván đã lưu.')
   }
 
   function handleRollDice() {
-    commitGameAction((currentGame) => {
-      const result = rollDiceForCurrentPlayer(currentGame)
-      setLastDiceRoll(result.diceRoll)
+    if (!game || pendingDiceRollRef.current || game.gamePhase !== 'playing') {
+      return
+    }
 
-      return result.gameState
-    }, (nextGame) => (nextGame.gamePhase === 'game-over' ? 'Ván chơi đã kết thúc.' : 'Đã tung xúc xắc.'))
+    const result = rollDiceForCurrentPlayer(game)
+
+    if (!result.diceRoll) {
+      return
+    }
+
+    const availableDice = game.availableDice
+      .map((camelId) => game.camels.find((camel) => camel.id === camelId))
+      .filter((camel): camel is GameState['camels'][number] => Boolean(camel))
+
+    const pendingRoll = {
+      previousGame: game,
+      nextGame: result.gameState,
+      diceRoll: result.diceRoll,
+      availableDice,
+    }
+
+    pendingDiceRollRef.current = pendingRoll
+    setPendingDiceRoll(pendingRoll)
   }
+
+  const completeDiceRoll = useCallback(
+    (diceRoll: DiceRoll) => {
+      const pendingRoll = pendingDiceRollRef.current
+
+      if (
+        !pendingRoll ||
+        pendingRoll.diceRoll.camelId !== diceRoll.camelId ||
+        pendingRoll.diceRoll.value !== diceRoll.value
+      ) {
+        return
+      }
+
+      setUndoGame(
+        pendingRoll.nextGame.gamePhase === 'game-over' ? null : pendingRoll.previousGame,
+      )
+      setGame(pendingRoll.nextGame)
+      setLastDiceRoll(diceRoll)
+      saveGameState(pendingRoll.nextGame)
+      setHasSavedGame(true)
+      showToast(
+        pendingRoll.nextGame.gamePhase === 'game-over'
+          ? 'Ván chơi đã kết thúc.'
+          : 'Đã tung xúc xắc.',
+      )
+    },
+    [showToast],
+  )
 
   function handleScoreLeg() {
     commitGameAction((currentGame) => scoreLegBets(currentGame), 'Đã tính điểm chặng.')
@@ -147,6 +209,7 @@ function App() {
     setGame(undoGame)
     setUndoGame(null)
     setLastDiceRoll(null)
+    closeDiceRollModal()
     saveGameState(undoGame)
     setHasSavedGame(true)
     showToast('Đã hoàn tác.')
@@ -161,13 +224,20 @@ function App() {
     setGame(null)
     setUndoGame(null)
     setLastDiceRoll(null)
+    closeDiceRollModal()
     setView('setup')
     setHasSavedGame(false)
     showToast('Đã đặt lại ván chơi.')
   }
 
   useEffect(() => {
-    if (!game || view !== 'game' || !currentPlayer?.isAI || game.gamePhase !== 'playing') {
+    if (
+      !game ||
+      view !== 'game' ||
+      pendingDiceRoll ||
+      !currentPlayer?.isAI ||
+      game.gamePhase !== 'playing'
+    ) {
       return
     }
 
@@ -191,7 +261,15 @@ function App() {
     }, 700)
 
     return () => window.clearTimeout(timeoutId)
-  }, [commitGameAction, currentPlayer?.id, currentPlayer?.isAI, currentPlayer?.name, game, view])
+  }, [
+    commitGameAction,
+    currentPlayer?.id,
+    currentPlayer?.isAI,
+    currentPlayer?.name,
+    game,
+    pendingDiceRoll,
+    view,
+  ])
 
   return (
     <>
@@ -201,6 +279,7 @@ function App() {
           lastDiceRoll={lastDiceRoll}
           canUndo={Boolean(undoGame) && game.gamePhase !== 'game-over'}
           isAITurn={isAITurn}
+          isDiceRolling={pendingDiceRoll !== null}
           onBackToSetup={() => setView('setup')}
           onRollDice={handleRollDice}
           onScoreLeg={handleScoreLeg}
@@ -214,6 +293,14 @@ function App() {
           hasSavedGame={hasSavedGame}
           onContinueSavedGame={continueSavedGame}
           onStartGame={startGame}
+        />
+      )}
+      {pendingDiceRoll && (
+        <DiceRollModal
+          dice={pendingDiceRoll.availableDice}
+          finalResult={pendingDiceRoll.diceRoll}
+          onComplete={completeDiceRoll}
+          onClose={closeDiceRollModal}
         />
       )}
       <ToastStack toasts={toasts} />

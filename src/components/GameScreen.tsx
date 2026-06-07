@@ -24,6 +24,7 @@ interface GameScreenProps {
   onPlaceFinalBet: (camelId: RacingCamelId, type: FinalBetType) => void
   canUndo: boolean
   isAITurn: boolean
+  isDiceRolling: boolean
   onUndo: () => void
   onResetGame: () => void
 }
@@ -38,6 +39,7 @@ export function GameScreen({
   onPlaceFinalBet,
   canUndo,
   isAITurn,
+  isDiceRolling,
   onUndo,
   onResetGame,
 }: GameScreenProps) {
@@ -55,7 +57,7 @@ export function GameScreen({
   const newestLogEntries = [...game.gameLog]
     .filter((entry) => logFilter === 'all' || entry.category === logFilter)
     .reverse()
-  const canAct = game.gamePhase === 'playing' && !isAITurn
+  const canAct = game.gamePhase === 'playing' && !isAITurn && !isDiceRolling
 
   return (
     <main className="game-screen min-h-screen overflow-x-hidden text-stone-950">
