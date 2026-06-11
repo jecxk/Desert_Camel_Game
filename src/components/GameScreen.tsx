@@ -640,6 +640,8 @@ function RaceBoard({
   const containerRef = useRef<HTMLDivElement>(null)
   const applyStateRef = useRef<((g: GameState) => void) | null>(null)
   const dropDieRef = useRef<((value: number, accent: string) => void) | null>(null)
+  // Game state held back until the dropped die lands, so camels move after it
+  const deferredStateRef = useRef<GameState | null>(null)
   const gameRef = useRef(game)
   // Imperative scene reads trap-picking state through this ref every frame
   const trapPickRef = useRef<{ active: boolean; valid: Set<number>; onPick?: (i: number) => void }>({
@@ -963,6 +965,12 @@ function RaceBoard({
           dieSpin.multiplyScalar(0.55)
           if (dieVel.length() < 0.9) {
             dieState = 'settled'
+            // Die has landed — now let the camels move
+            const deferred = deferredStateRef.current
+            if (deferred) {
+              deferredStateRef.current = null
+              applyStateRef.current?.(deferred)
+            }
           }
         }
         // Keep the die from rolling onto the track
@@ -1070,21 +1078,24 @@ function RaceBoard({
     // Rebuild the whole scene if a new game uses a different track length
   }, [game.board.length])
 
+  const prevRolledCountRef = useRef(game.rolledDiceThisLeg.length)
   useEffect(() => {
     gameRef.current = game
-    applyStateRef.current?.(game)
-  }, [game])
+    const prevCount = prevRolledCountRef.current
+    const count = game.rolledDiceThisLeg.length
+    prevRolledCountRef.current = count
 
-  // Drop a die from the sky onto the pyramid whenever a new roll lands
-  const rolledCount = game.rolledDiceThisLeg.length
-  useEffect(() => {
-    const lastRoll = game.rolledDiceThisLeg[rolledCount - 1]
-    if (lastRoll) {
+    const lastRoll = game.rolledDiceThisLeg[count - 1]
+    if (count > prevCount && lastRoll && dropDieRef.current) {
+      // New roll: drop the die from the sky first; camels move once it lands
+      deferredStateRef.current = game
       const color = CAMEL_3D_COLORS[lastRoll.camelId] ?? 0xc9852a
-      dropDieRef.current?.(lastRoll.value, `#${color.toString(16).padStart(6, '0')}`)
+      dropDieRef.current(lastRoll.value, `#${color.toString(16).padStart(6, '0')}`)
+    } else {
+      deferredStateRef.current = null
+      applyStateRef.current?.(game)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rolledCount])
+  }, [game])
 
   return (
     <div
