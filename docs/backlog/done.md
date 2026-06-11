@@ -2,5 +2,15 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Fixed React 19 lint error in `GameScreen.tsx` — `trapPickRef` was updated during
+  render, causing `Cannot update ref during render`. Moved to `useLayoutEffect`.
+- Fixed stacking bug when a camel group lands on multiple independent camels —
+  only the top camel was being added to the stack; now all destination camels are
+  merged into the new stack. Covered with new unit test.
+- Fixed leg bet action button UI inconsistency — `disabled` was hardcoded to
+  `true` instead of `!canAct`, making the button always unresponsive even when
+  it should be clickable.
+- Added 3 new unit tests: independent-camel stacking, oasis trap (+1), and
+  mirage trap (−1). Test suite now at 29 tests.
 - Set up autonomous iteration scaffolding: `GOAL.md`, `AGENTS.md`,
   `scripts/verify.sh`, backlog docs, and the `/iterate` command.

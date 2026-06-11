@@ -100,7 +100,7 @@ export function placeCamelGroupOnDestination(
             )
             .sort((left, right) => left.stackIndex - right.stackIndex)
             .map((camel) => camel.id)
-        : [targetCamel.id]
+        : destinationCamelIds
       : []
   const movingStackId =
     destinationStackId ?? (camelGroup.camelIds.length > 1 ? createStackId(camelGroup.camelIds[0], 'moving') : null)

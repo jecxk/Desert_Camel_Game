@@ -14,7 +14,7 @@ import type {
   LegBetResult,
   RacingCamelId,
 } from '../types/game'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -170,7 +170,7 @@ export function GameScreen({
               <ActionButton
                 label="🎫 Lấy vé cược chặng"
                 helper={canAct ? 'Chọn một vé trong khu cược.' : getDisabledReason(game.gamePhase, isAITurn)}
-                disabled
+                disabled={!canAct}
                 tone="amber"
                 ariaLabel="Lấy một vé cược chặng trong khu cược"
               />
@@ -256,7 +256,12 @@ export function GameScreen({
             </section>
           )}
 
-          <Panel title="Đường đua" icon="🏜️" bodyClass="relative -mx-3 -mb-2.5">
+          <Panel
+            title="Đường đua"
+            icon="🏜️"
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClass="relative -mx-3 -mb-2.5 flex min-h-0 flex-1 flex-col"
+          >
             <ErrorBoundary
               fallback={
                 <BoardFallback
@@ -300,7 +305,7 @@ export function GameScreen({
             </ErrorBoundary>
           </Panel>
 
-          <div className="grid xl:grid-cols-[1fr_1.2fr] xl:divide-x xl:divide-[var(--line)]">
+          <div className="grid shrink-0 xl:grid-cols-[280px_1fr] xl:divide-x xl:divide-[var(--line)]">
             <Panel title="Tháp xúc xắc" icon="🎲">
               <DicePanel game={game} lastDiceRoll={lastDiceRoll} camelById={camelById} />
             </Panel>
@@ -335,9 +340,14 @@ export function GameScreen({
             </Panel>
           )}
 
-          <Panel title="Nhật ký ván chơi" icon="📝">
+          <Panel
+            title="Nhật ký ván chơi"
+            icon="📝"
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClass="flex min-h-0 flex-1 flex-col"
+          >
             <LogFilters activeFilter={logFilter} onChange={setLogFilter} />
-            <div className="fancy-scroll max-h-72 overflow-y-auto pr-1">
+            <div className="fancy-scroll min-h-40 flex-1 overflow-y-auto pr-1">
               <div className="grid gap-1.5">
                 {newestLogEntries.map((entry, index) => (
                   <p
@@ -654,11 +664,13 @@ function RaceBoard({
     active: false,
     valid: new Set(),
   })
-  trapPickRef.current = {
-    active: pendingTrapEffect !== null,
-    valid: new Set(validTrapSpaces),
-    onPick: onPickTrapSpace,
-  }
+  useLayoutEffect(() => {
+    trapPickRef.current = {
+      active: pendingTrapEffect !== null,
+      valid: new Set(validTrapSpaces),
+      onPick: onPickTrapSpace,
+    }
+  }, [pendingTrapEffect, validTrapSpaces, onPickTrapSpace])
 
   useEffect(() => {
     const container = containerRef.current
@@ -1141,20 +1153,28 @@ function RaceBoard({
   }
 
   return (
-    <div className="w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col">
       <div
         ref={containerRef}
-        className={boardHeight === null ? 'h-[clamp(360px,52vh,560px)] w-full overflow-hidden' : 'w-full overflow-hidden'}
+        className={
+          boardHeight === null
+            ? 'min-h-[320px] w-full flex-1 overflow-hidden'
+            : 'w-full shrink-0 overflow-hidden'
+        }
         style={boardHeight === null ? undefined : { height: boardHeight }}
         aria-label="Đường đua vòng tròn 3D"
         title={`Dẫn đầu: ${camelById.get(leadingCamelId ?? '' as Camel['id'])?.name ?? '—'} / Cuối: ${camelById.get(lastCamelId ?? '' as Camel['id'])?.name ?? '—'}${movingCamelId ? ` / Vừa đi: ${camelById.get(movingCamelId)?.name ?? ''}` : ''}`}
       />
       <div
         role="separator"
-        aria-label="Kéo để thay đổi chiều cao sân 3D"
-        title="Kéo để thay đổi chiều cao sân 3D"
+        aria-label="Kéo để thay đổi chiều cao sân 3D, nhấp đúp để tự lấp đầy"
+        title="Kéo để thay đổi chiều cao sân 3D. Nhấp đúp để tự lấp đầy không gian."
         onPointerDown={startBoardResize}
-        className="group flex h-4 w-full cursor-ns-resize touch-none items-center justify-center"
+        onDoubleClick={() => {
+          localStorage.removeItem(BOARD_HEIGHT_STORAGE_KEY)
+          setBoardHeight(null)
+        }}
+        className="group flex h-4 w-full shrink-0 cursor-ns-resize touch-none items-center justify-center"
       >
         <span className="h-1 w-16 rounded-full bg-white/20 transition group-hover:bg-white/45" />
       </div>
@@ -1287,7 +1307,7 @@ function BettingMarket({
   onTakeLegBet: (camelId: RacingCamelId) => void
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
       {game.camels.filter(isRacingCamel).map((camel) => {
         const tickets = game.legBetTickets
           .filter((ticket) => ticket.camelId === camel.id)
@@ -1772,15 +1792,17 @@ function Panel({
   icon,
   children,
   bodyClass = '',
+  className = '',
 }: {
   title: string
   icon?: string
   children: ReactNode
   bodyClass?: string
+  className?: string
 }) {
   return (
-    <section className="border-b border-[var(--line)] px-3 py-2.5">
-      <h2 className="mb-1.5 flex items-center gap-1.5">
+    <section className={`border-b border-[var(--line)] px-3 py-2.5 ${className}`}>
+      <h2 className="mb-1.5 flex shrink-0 items-center gap-1.5">
         {icon && <span className="text-xs opacity-70" aria-hidden="true">{icon}</span>}
         <span className="mono text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--ink-faint)]">{title}</span>
       </h2>

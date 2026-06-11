@@ -376,6 +376,54 @@ describe('edge cases', () => {
     expect(afterSoldOutAttempt).toBe(game)
     expect(game.players[0].legBets.filter((ticket) => ticket.camelId === 'red')).toHaveLength(3)
   })
+
+  it('stacks all camels when a group lands on multiple independent camels', () => {
+    const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
+      0: ['yellow', 'purple'],
+      3: ['donkey-black'],
+    })
+    // Move donkey-black from 3 back to 0, landing on the two independent camels
+    const g1 = moveCamel(game, 'donkey-black', 3)
+
+    expect(stackIdsAt(g1, 0)).toContain('yellow')
+    expect(stackIdsAt(g1, 0)).toContain('purple')
+    expect(stackIdsAt(g1, 0)).toContain('donkey-black')
+    const stackIds = new Set(
+      g1.camels
+        .filter((camel) => ['yellow', 'purple', 'donkey-black'].includes(camel.id))
+        .map((camel) => camel.stackId),
+    )
+    expect(stackIds.size).toBe(1)
+    expect([...stackIds][0]).not.toBeNull()
+  })
+
+  it('triggers oasis trap and moves camel forward extra space', () => {
+    let game = createInitialGameState(['Anna', 'Ben'])
+    game = {
+      ...game,
+      board: game.board.map((space) =>
+        space.index === 3 ? { ...space, trap: { ownerPlayerId: 'player-1', effect: 1 } } : space,
+      ),
+    }
+    const moved = moveCamel(game, 'red', 3)
+
+    expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(4)
+    expect(moved.players[0].coins).toBe(9)
+  })
+
+  it('triggers mirage trap and moves camel backward one space', () => {
+    let game = createInitialGameState(['Anna', 'Ben'])
+    game = {
+      ...game,
+      board: game.board.map((space) =>
+        space.index === 3 ? { ...space, trap: { ownerPlayerId: 'player-1', effect: -1 } } : space,
+      ),
+    }
+    const moved = moveCamel(game, 'red', 3)
+
+    expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(2)
+    expect(moved.players[0].coins).toBe(9)
+  })
 })
 
 describe('AI decisions', () => {
