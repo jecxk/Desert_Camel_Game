@@ -173,6 +173,9 @@ export function GameScreen({
                 disabled={!canAct}
                 tone="amber"
                 ariaLabel="Lấy một vé cược chặng trong khu cược"
+                onClick={() => {
+                  document.getElementById('betting-market')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }}
               />
               <ActionButton
                 label="🏆 Cược thắng chung cuộc"
@@ -310,7 +313,7 @@ export function GameScreen({
               <DicePanel game={game} lastDiceRoll={lastDiceRoll} camelById={camelById} />
             </Panel>
 
-            <Panel title="Khu cược chặng" icon="🎫">
+            <Panel title="Khu cược chặng" icon="🎫" id="betting-market">
               <BettingMarket
                 game={game}
                 isAITurn={isAITurn}
@@ -1793,15 +1796,17 @@ function Panel({
   children,
   bodyClass = '',
   className = '',
+  id,
 }: {
   title: string
   icon?: string
   children: ReactNode
   bodyClass?: string
   className?: string
+  id?: string
 }) {
   return (
-    <section className={`border-b border-[var(--line)] px-3 py-2.5 ${className}`}>
+    <section id={id} className={`border-b border-[var(--line)] px-3 py-2.5 ${className}`}>
       <h2 className="mb-1.5 flex shrink-0 items-center gap-1.5">
         {icon && <span className="text-xs opacity-70" aria-hidden="true">{icon}</span>}
         <span className="mono text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--ink-faint)]">{title}</span>

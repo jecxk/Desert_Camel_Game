@@ -2,6 +2,10 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Added `id` prop to `Panel` component and wired leg-bet action button to scroll
+  smoothly into the BettingMarket panel — improves UX when the board is tall.
+- Added 2 new unit tests: donkey carrying a whole stack (3 camels), and mixed
+  correct/incorrect final bets with 4 players. Test suite now at 31 tests.
 - Fixed React 19 lint error in `GameScreen.tsx` — `trapPickRef` was updated during
   render, causing `Cannot update ref during render`. Moved to `useLayoutEffect`.
 - Fixed stacking bug when a camel group lands on multiple independent camels —

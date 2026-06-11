@@ -171,6 +171,24 @@ describe('camel movement and stacking', () => {
     expect(stackIdsAt(moved, 8)).toEqual(['donkey-black', 'red'])
     expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(8)
   })
+
+  it('carries a whole stack when the bottom camel is a donkey', () => {
+    const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
+      0: ['red', 'blue', 'green'],
+      10: ['donkey-black', 'yellow', 'purple'],
+    })
+    const moved = moveCamel(game, 'donkey-black', 3)
+
+    expect(stackIdsAt(moved, 10)).toEqual([])
+    expect(stackIdsAt(moved, 7)).toEqual(['donkey-black', 'yellow', 'purple'])
+    const stackIds = new Set(
+      moved.camels
+        .filter((camel) => ['donkey-black', 'yellow', 'purple'].includes(camel.id))
+        .map((camel) => camel.stackId),
+    )
+    expect(stackIds.size).toBe(1)
+    expect([...stackIds][0]).not.toBeNull()
+  })
 })
 
 describe('dice rolling', () => {
@@ -326,6 +344,50 @@ describe('final betting', () => {
     ])
     expect(getFinalWinner(game).id).toBe('yellow')
     expect(getFinalLoser(game).id).toBe('purple')
+  })
+
+  it('scores final bets with mixed correct and incorrect bets by order', () => {
+    let game = createInitialGameState(['Anna', 'Ben', 'Cleo', 'Dung'])
+    game = placeFinalBet(game, 'player-1', 'red', 'winner')
+    game = placeFinalBet(game, 'player-2', 'blue', 'winner')
+    game = placeFinalBet(game, 'player-3', 'red', 'winner')
+    game = placeFinalBet(game, 'player-4', 'green', 'winner')
+    game = placeFinalBet(game, 'player-1', 'purple', 'loser')
+    game = placeFinalBet(game, 'player-2', 'green', 'loser')
+    game = placeFinalBet(game, 'player-3', 'purple', 'loser')
+    game = placeFinalBet(game, 'player-4', 'blue', 'loser')
+    game = withBoardStacks(game, {
+      0: ['purple'],
+      2: ['green'],
+      3: ['yellow'],
+      4: ['blue'],
+      5: ['red'],
+    })
+
+    const scored = scoreFinalBets(game)
+    const winnerResults = scored.finalScoringSummary?.winnerBetResults
+    const loserResults = scored.finalScoringSummary?.loserBetResults
+
+    // player-1 bet red first (correct) -> +8
+    expect(winnerResults?.find((r) => r.playerId === 'player-1')?.coinChange).toBe(8)
+    // player-2 bet blue (incorrect) -> -1
+    expect(winnerResults?.find((r) => r.playerId === 'player-2')?.coinChange).toBe(-1)
+    // player-3 bet red second (correct) -> +5
+    expect(winnerResults?.find((r) => r.playerId === 'player-3')?.coinChange).toBe(5)
+    // player-4 bet green (incorrect) -> -1
+    expect(winnerResults?.find((r) => r.playerId === 'player-4')?.coinChange).toBe(-1)
+
+    // player-1 bet purple first (correct) -> +8
+    expect(loserResults?.find((r) => r.playerId === 'player-1')?.coinChange).toBe(8)
+    // player-2 bet green (incorrect) -> -1
+    expect(loserResults?.find((r) => r.playerId === 'player-2')?.coinChange).toBe(-1)
+    // player-3 bet purple second (correct) -> +5
+    expect(loserResults?.find((r) => r.playerId === 'player-3')?.coinChange).toBe(5)
+    // player-4 bet blue (incorrect) -> -1
+    expect(loserResults?.find((r) => r.playerId === 'player-4')?.coinChange).toBe(-1)
+
+    // Anna: 8 + 8 = 16, Ben: -1 + -1 = -2, Cleo: 5 + 5 = 10, Dung: -1 + -1 = -2
+    expect(scored.players.map((player) => player.coins)).toEqual([24, 6, 18, 6])
   })
 })
 
