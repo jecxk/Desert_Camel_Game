@@ -84,7 +84,6 @@ export function GameScreen({
   const [showLegSummary, setShowLegSummary] = useState(false)
   const [showFinalSummary, setShowFinalSummary] = useState(false)
   const [showHowToPlay, setShowHowToPlay] = useState(false)
-  const [finalBetConfirmation, setFinalBetConfirmation] = useState<string | null>(null)
   const [showTrapModal, setShowTrapModal] = useState(false)
   const [trapEffect, setTrapEffect] = useState<BoardTrap['effect']>(1)
   const [logFilter, setLogFilter] = useState<GameLogCategory | 'all'>('all')
@@ -398,9 +397,6 @@ export function GameScreen({
                 onClick={() => {
                   if (finalBetModalType) {
                     onPlaceFinalBet(camel.id, finalBetModalType)
-                    setFinalBetConfirmation(
-                      `${currentPlayer.name} đã khóa một cược ${formatFinalBetType(finalBetModalType)} chung cuộc.`,
-                    )
                     setFinalBetModalType(null)
                   }
                 }}
@@ -410,11 +406,6 @@ export function GameScreen({
               </button>
             ))}
           </div>
-          {finalBetConfirmation && (
-            <p className="rounded-xl bg-emerald-100 p-3 text-sm font-black text-emerald-950">
-              {finalBetConfirmation}
-            </p>
-          )}
         </div>
       </Modal>
 
@@ -1868,10 +1859,6 @@ function formatFinalBets(
 
 function formatCoinChange(value: number): string {
   return value >= 0 ? `+${value} xu` : `${value} xu`
-}
-
-function formatFinalBetType(type: FinalBetType): string {
-  return type === 'winner' ? 'thắng' : 'về cuối'
 }
 
 function formatLogCategory(category: GameLogCategory): string {
