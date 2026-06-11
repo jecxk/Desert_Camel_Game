@@ -618,6 +618,8 @@ function addCactus(scene: THREE.Scene, x: number, z: number) {
   scene.add(arm)
 }
 
+const BOARD_HEIGHT_STORAGE_KEY = 'desert-camel-board-height'
+
 function RaceBoard({
   game,
   camelById,
@@ -638,6 +640,10 @@ function RaceBoard({
   onPickTrapSpace?: (spaceIndex: number) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const [boardHeight, setBoardHeight] = useState<number | null>(() => {
+    const saved = Number(localStorage.getItem(BOARD_HEIGHT_STORAGE_KEY))
+    return Number.isFinite(saved) && saved >= 280 && saved <= 900 ? saved : null
+  })
   const applyStateRef = useRef<((g: GameState) => void) | null>(null)
   const dropDieRef = useRef<((value: number, accent: string) => void) | null>(null)
   // Game state held back until the dropped die lands, so camels move after it
@@ -1097,13 +1103,50 @@ function RaceBoard({
     }
   }, [game])
 
+  function startBoardResize(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = containerRef.current?.clientHeight ?? 460
+
+    function onMove(moveEvent: PointerEvent) {
+      const next = Math.min(900, Math.max(280, startHeight + (moveEvent.clientY - startY)))
+      setBoardHeight(next)
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      setBoardHeight((height) => {
+        if (height !== null) {
+          localStorage.setItem(BOARD_HEIGHT_STORAGE_KEY, String(height))
+        }
+        return height
+      })
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
   return (
-    <div
-      ref={containerRef}
-      className="h-[clamp(360px,52vh,560px)] w-full overflow-hidden"
-      aria-label="Đường đua vòng tròn 3D"
-      title={`Dẫn đầu: ${camelById.get(leadingCamelId ?? '' as Camel['id'])?.name ?? '—'} / Cuối: ${camelById.get(lastCamelId ?? '' as Camel['id'])?.name ?? '—'}${movingCamelId ? ` / Vừa đi: ${camelById.get(movingCamelId)?.name ?? ''}` : ''}`}
-    />
+    <div className="w-full">
+      <div
+        ref={containerRef}
+        className={boardHeight === null ? 'h-[clamp(360px,52vh,560px)] w-full overflow-hidden' : 'w-full overflow-hidden'}
+        style={boardHeight === null ? undefined : { height: boardHeight }}
+        aria-label="Đường đua vòng tròn 3D"
+        title={`Dẫn đầu: ${camelById.get(leadingCamelId ?? '' as Camel['id'])?.name ?? '—'} / Cuối: ${camelById.get(lastCamelId ?? '' as Camel['id'])?.name ?? '—'}${movingCamelId ? ` / Vừa đi: ${camelById.get(movingCamelId)?.name ?? ''}` : ''}`}
+      />
+      <div
+        role="separator"
+        aria-label="Kéo để thay đổi chiều cao sân 3D"
+        title="Kéo để thay đổi chiều cao sân 3D"
+        onPointerDown={startBoardResize}
+        className="group flex h-4 w-full cursor-ns-resize touch-none items-center justify-center"
+      >
+        <span className="h-1 w-16 rounded-full bg-white/20 transition group-hover:bg-white/45" />
+      </div>
+    </div>
   )
 }
 
