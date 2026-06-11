@@ -18,7 +18,38 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { FACE_VALUES, makeFaceTexture } from './Dice3D'
+
+// BoxGeometry face order: +x,-x,+y,-y,+z,-z -> values 1,1,2,2,3,3
+const FACE_VALUES = [1, 1, 2, 2, 3, 3]
+
+function makeFaceTexture(value: number, accent: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#fdf6e3'
+  ctx.fillRect(0, 0, 256, 256)
+  ctx.strokeStyle = accent
+  ctx.lineWidth = 14
+  ctx.strokeRect(10, 10, 236, 236)
+  ctx.fillStyle = '#3a302c'
+  const pip = (x: number, y: number) => {
+    ctx.beginPath()
+    ctx.arc(x, y, 26, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (value === 1) {
+    pip(128, 128)
+  } else if (value === 2) {
+    pip(80, 80)
+    pip(176, 176)
+  } else {
+    pip(64, 64)
+    pip(128, 128)
+    pip(192, 192)
+  }
+  return new THREE.CanvasTexture(canvas)
+}
 
 interface GameScreenProps {
   game: GameState
@@ -31,7 +62,6 @@ interface GameScreenProps {
   onPlaceTrap: (spaceIndex: number, effect: BoardTrap['effect']) => void
   canUndo: boolean
   isAITurn: boolean
-  isDiceRolling: boolean
   onUndo: () => void
   onResetGame: () => void
 }
@@ -47,7 +77,6 @@ export function GameScreen({
   onPlaceTrap,
   canUndo,
   isAITurn,
-  isDiceRolling,
   onUndo,
   onResetGame,
 }: GameScreenProps) {
@@ -67,7 +96,7 @@ export function GameScreen({
   const newestLogEntries = [...game.gameLog]
     .filter((entry) => logFilter === 'all' || entry.category === logFilter)
     .reverse()
-  const canAct = game.gamePhase === 'playing' && !isAITurn && !isDiceRolling
+  const canAct = game.gamePhase === 'playing' && !isAITurn
   const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
   const [leftWidth, setLeftWidth] = useState(270)
   const [rightWidth, setRightWidth] = useState(320)
