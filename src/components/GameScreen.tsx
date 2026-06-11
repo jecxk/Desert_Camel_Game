@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { FACE_VALUES, makeFaceTexture } from './Dice3D'
 
 interface GameScreenProps {
   game: GameState
@@ -609,6 +610,7 @@ function RaceBoard({
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const applyStateRef = useRef<((g: GameState) => void) | null>(null)
+  const dropDieRef = useRef<((value: number, accent: string) => void) | null>(null)
   const gameRef = useRef(game)
   // Imperative scene reads trap-picking state through this ref every frame
   const trapPickRef = useRef<{ active: boolean; valid: Set<number>; onPick?: (i: number) => void }>({
@@ -745,6 +747,38 @@ function RaceBoard({
     pyramid.castShadow = true
     scene.add(pyramid)
 
+    // Die that drops from the sky onto the pyramid after each roll
+    const DIE_HALF = 0.7
+    const PYR_HEIGHT = 4.2
+    const PYR_RADIUS = 3.4
+    let dieMaterials: THREE.MeshStandardMaterial[] = []
+    const dropDie = new THREE.Mesh(new THREE.BoxGeometry(DIE_HALF * 2, DIE_HALF * 2, DIE_HALF * 2))
+    dropDie.castShadow = true
+    dropDie.visible = false
+    scene.add(dropDie)
+    const dieVel = new THREE.Vector3()
+    const dieSpin = new THREE.Vector3()
+    let dieValue = 1
+    let dieState: 'idle' | 'falling' | 'settled' = 'idle'
+
+    dropDieRef.current = (value: number, accent: string) => {
+      dieValue = value
+      for (const material of dieMaterials) {
+        material.map?.dispose()
+        material.dispose()
+      }
+      dieMaterials = FACE_VALUES.map(
+        (v) => new THREE.MeshStandardMaterial({ map: makeFaceTexture(v, accent), roughness: 0.55 }),
+      )
+      dropDie.material = dieMaterials
+      dropDie.position.set((Math.random() - 0.5) * 1.2, 16, (Math.random() - 0.5) * 1.2)
+      dropDie.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3)
+      dieVel.set((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5)
+      dieSpin.set(Math.random() * 6 + 3, Math.random() * 6 + 3, Math.random() * 4)
+      dropDie.visible = true
+      dieState = 'falling'
+    }
+
     // Oasis
     const oasis = new THREE.Mesh(
       new THREE.CircleGeometry(1.6, 40),
@@ -860,10 +894,66 @@ function RaceBoard({
 
     let frameId = 0
     let pulse = 0
+    let lastTime = performance.now()
     const animate = () => {
       frameId = requestAnimationFrame(animate)
       controls.update()
       pulse += 0.06
+      const now = performance.now()
+      const dt = Math.min((now - lastTime) / 1000, 0.04)
+      lastTime = now
+
+      if (dieState === 'falling') {
+        dieVel.y -= 22 * dt
+        dropDie.position.addScaledVector(dieVel, dt)
+        dropDie.rotation.x += dieSpin.x * dt
+        dropDie.rotation.y += dieSpin.y * dt
+        dropDie.rotation.z += dieSpin.z * dt
+
+        // Bounce off the pyramid's sloped face, kicked away from the apex
+        const radial = Math.hypot(dropDie.position.x, dropDie.position.z)
+        if (radial < PYR_RADIUS) {
+          const surfaceY = PYR_HEIGHT * (1 - radial / PYR_RADIUS)
+          if (dropDie.position.y - DIE_HALF < surfaceY && dieVel.y < 0) {
+            dropDie.position.y = surfaceY + DIE_HALF
+            const away = radial > 0.1
+              ? new THREE.Vector3(dropDie.position.x, 0, dropDie.position.z).normalize()
+              : new THREE.Vector3(Math.random() - 0.5, 0, Math.random() + 0.4).normalize()
+            dieVel.y = Math.abs(dieVel.y) * 0.4
+            dieVel.addScaledVector(away, 3 + Math.random() * 1.5)
+            dieSpin.set(Math.random() * 10 + 4, Math.random() * 10 + 4, Math.random() * 6)
+          }
+        }
+
+        // Land on the sand inside the track ring
+        if (dropDie.position.y < DIE_HALF) {
+          dropDie.position.y = DIE_HALF
+          dieVel.y = Math.abs(dieVel.y) * 0.35
+          dieVel.x *= 0.7
+          dieVel.z *= 0.7
+          dieSpin.multiplyScalar(0.55)
+          if (dieVel.length() < 0.9) {
+            dieState = 'settled'
+          }
+        }
+        // Keep the die from rolling onto the track
+        const maxRadial = TRACK_RADIUS - 2.2
+        const r = Math.hypot(dropDie.position.x, dropDie.position.z)
+        if (r > maxRadial) {
+          dropDie.position.x *= maxRadial / r
+          dropDie.position.z *= maxRadial / r
+          dieVel.x *= -0.4
+          dieVel.z *= -0.4
+        }
+      } else if (dieState === 'settled') {
+        const up = new THREE.Vector3(0, 1, 0)
+        const normal = dieValue === 1
+          ? new THREE.Vector3(1, 0, 0)
+          : dieValue === 2
+            ? new THREE.Vector3(0, 1, 0)
+            : new THREE.Vector3(0, 0, 1)
+        dropDie.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(normal, up), 0.12)
+      }
 
       // Pulse valid tiles gold while the player is picking a trap spot
       const pick = trapPickRef.current
@@ -932,6 +1022,7 @@ function RaceBoard({
       renderer.domElement.removeEventListener('click', onClick)
       controls.dispose()
       applyStateRef.current = null
+      dropDieRef.current = null
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
           object.geometry?.dispose()
@@ -954,6 +1045,17 @@ function RaceBoard({
     gameRef.current = game
     applyStateRef.current?.(game)
   }, [game])
+
+  // Drop a die from the sky onto the pyramid whenever a new roll lands
+  const rolledCount = game.rolledDiceThisLeg.length
+  useEffect(() => {
+    const lastRoll = game.rolledDiceThisLeg[rolledCount - 1]
+    if (lastRoll) {
+      const color = CAMEL_3D_COLORS[lastRoll.camelId] ?? 0xc9852a
+      dropDieRef.current?.(lastRoll.value, `#${color.toString(16).padStart(6, '0')}`)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rolledCount])
 
   return (
     <div
