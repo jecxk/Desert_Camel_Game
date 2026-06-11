@@ -871,20 +871,32 @@ function RaceBoard({
             marker.minus.visible = space.trap.effect === -1
           }
         }
+        // On the start spaces, line camels up side by side across the track
+        // instead of stacking — no camel has climbed onto another yet there.
+        const isStartSpace = space.index === 0 || space.index === count - 1
         space.camels.forEach((camelId, stackIndex) => {
           const group = camelGroups.get(camelId)
           if (group) {
-            group.userData.target.set(x, 0.09 + stackIndex * CAMEL_STACK_HEIGHT, z)
+            let cx = x
+            let cz = z
+            let cy = 0.09 + stackIndex * CAMEL_STACK_HEIGHT
+            if (isStartSpace && space.camels.length > 1) {
+              const radialOffset = (stackIndex - (space.camels.length - 1) / 2) * 0.95
+              cx = Math.cos(angle) * (TRACK_RADIUS + radialOffset)
+              cz = Math.sin(angle) * (TRACK_RADIUS + radialOffset)
+              cy = 0.09
+            }
+            group.userData.target.set(cx, cy, cz)
             // Donkeys race the opposite direction, so they face backwards
             const isDonkey = camelId === 'donkey-black' || camelId === 'donkey-white'
             group.userData.targetRotY = -angle - Math.PI / 2 + (isDonkey ? Math.PI : 0)
             if (leading && camelId === leading.id) {
               crownSprite.visible = true
-              crownSprite.position.set(x, 0.09 + (stackIndex + 1) * CAMEL_STACK_HEIGHT + 0.9, z)
+              crownSprite.position.set(cx, cy + CAMEL_STACK_HEIGHT + 0.9, cz)
             }
             if (last && camelId === last.id) {
               lastSprite.visible = true
-              lastSprite.position.set(x, 0.09 + (stackIndex + 1) * CAMEL_STACK_HEIGHT + 0.9, z)
+              lastSprite.position.set(cx, cy + CAMEL_STACK_HEIGHT + 0.9, cz)
             }
           }
         })
