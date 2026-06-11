@@ -19,9 +19,12 @@ Read this first, every session, before changing anything.
 ## Project facts
 
 - Stack: React 19 + Vite + TypeScript + Tailwind v4 + Three.js (3D board) + Vitest.
-- Commands: `npm run dev`, `npm test`, `npm run lint`, `npm run build`.
+- Commands: `npm run dev`, `npm test`, `npm run test:watch`, `npm run lint`, `npm run build`.
+- `npm run build` runs `tsc -b` first (typecheck), then `vite build`.
 - No backend. Static site. Persistence via `localStorage`.
 - The board is rendered with Three.js/WebGL inside `GameScreen`.
+- All UI text is in Vietnamese. Do not change the language or add untranslated
+  English strings without an explicit request.
 
 ## Working rules
 
@@ -30,8 +33,15 @@ Read this first, every session, before changing anything.
 - Each change narrow and testable. Multiple changes per session is good;
   one giant tangled change is not.
 - Run `./scripts/verify.sh` after each meaningful change. Keep it green.
+  This runs: typecheck → lint → test → production build.
 - Update `docs/backlog/active.md` and `docs/backlog/done.md` as you go.
 - Commit when verification passes.
+
+## Autonomous iteration
+
+For sessions running without direct user input, reference the `iterate` command
+(`prompt/iterate.md` or `.claude/commands/iterate.md`). It provides the same
+routine plus the expectation of shipping 2–3 real improvements, not just fixes.
 
 ## Manual QA reference
 
