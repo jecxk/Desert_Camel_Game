@@ -1,575 +1,471 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+/* ═══════════════════════════════════════════════════════════
+   🐪  DESERT CAMEL — Cozy Dev-Console Theme
+   A warm, playful Zed-flavored terminal inside a desert sim.
+   Notebook-page panels · paper-divider tabs · quest-note cards.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Palette ──────────────────────────────────────────────── */
+:root {
+  /* paper / surfaces */
+  --page: #f3e9d8;          /* app background — warm cream */
+  --panel: #fffaf2;         /* notebook page */
+  --panel-2: #fbf2e3;       /* secondary page */
+  --note: #f4ead6;          /* honey sticky-note */
+  --note-2: #efe2cb;        /* deeper note */
+
+  /* ink */
+  --ink: #4a3b30;           /* primary soft-brown text */
+  --ink-soft: #7a6a5b;      /* muted label text */
+  --ink-faint: #a08e7c;     /* faint */
+
+  /* borders */
+  --line: rgba(120, 92, 62, 0.18);
+  --line-strong: rgba(120, 92, 62, 0.32);
+
+  /* accents */
+  --honey: #e0a23c;
+  --honey-deep: #c9852a;
+  --peach: #f0b894;
+  --peach-tint: rgba(240, 184, 148, 0.30);
+  --brown: #8a6a4d;
+  --purple: #8b7aa8;
+  --purple-deep: #6f5d8f;
+  --purple-tint: rgba(139, 122, 168, 0.18);
+
+  /* status */
+  --leaf: #6e9e5e;
+  --leaf-deep: #4f7a42;
+  --amber: #d9952e;
+  --coral: #e0826a;
+  --coral-deep: #c5634a;
+
+  /* friendly terminal card */
+  --console: #3a302c;
+  --console-2: #463a33;
+  --console-ink: #f4e7d0;
+
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
+}
+
+/* ── Base ─────────────────────────────────────────────────── */
 body {
   margin: 0;
   min-width: 320px;
-  background: #e9ba67;
-  color: #1c1917;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+  color: var(--ink);
+  background-color: var(--page);
+  /* faint dotted notebook grain */
+  background-image:
+    radial-gradient(rgba(120, 92, 62, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  font-family: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif;
+  font-weight: 600;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
-* {
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+
+/* technical text → monospace */
+.mono {
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* Keyboard focus: a clear, on-brand ring without affecting mouse users. */
 :focus-visible {
-  outline: 3px solid #f97316;
+  outline: 2.5px solid var(--purple);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-/* Warm desert sky → sand atmosphere shared by the home and game screens. */
-.desert-sky {
+/* ═══════════════════════════════════════════════════════════
+   🗂️  APP BACKDROPS
+   ═══════════════════════════════════════════════════════════ */
+.desert-sky,
+.game-screen {
   position: relative;
   isolation: isolate;
-  background:
-    radial-gradient(130% 90% at 82% -12%, rgba(255, 244, 205, 0.95), rgba(255, 224, 150, 0) 52%),
-    linear-gradient(180deg, #ffe7ac 0%, #f3c878 42%, #e7ad55 100%);
+  background-color: var(--page);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 85% -5%, rgba(240, 184, 148, 0.28), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 5% 8%, rgba(139, 122, 168, 0.12), transparent 60%),
+    radial-gradient(rgba(120, 92, 62, 0.05) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
 }
 
-/* Sun glow + faint dune band, drawn behind content. */
-.desert-sky::before {
+/* ═══════════════════════════════════════════════════════════
+   📔  NOTEBOOK PANEL — layered paper card
+   ═══════════════════════════════════════════════════════════ */
+.panel-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 2px 4px rgba(120, 92, 62, 0.06),
+    0 10px 24px rgba(120, 92, 62, 0.08);
+}
+
+/* a thin honey spine down the left, like a notebook margin */
+.panel-card::before {
   content: "";
   position: absolute;
-  top: clamp(-70px, -3vw, -40px);
-  right: 7%;
-  z-index: -1;
-  width: clamp(150px, 17vw, 280px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff6d4 0%, #ffd874 52%, rgba(255, 216, 116, 0) 72%);
-  pointer-events: none;
-}
-
-.desert-sky::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  z-index: -1;
-  height: 38%;
-  background:
-    radial-gradient(120% 100% at 18% 100%, rgba(214, 150, 64, 0.55), transparent 60%),
-    radial-gradient(140% 100% at 88% 100%, rgba(199, 130, 47, 0.5), transparent 62%);
-  pointer-events: none;
-}
-
-/* Pretty, on-brand scrollbars for inner scroll areas (e.g. the game log). */
-.fancy-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(146, 64, 14, 0.45) transparent;
-}
-
-.fancy-scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
-.fancy-scroll::-webkit-scrollbar-thumb {
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
   border-radius: 999px;
-  background: rgba(146, 64, 14, 0.4);
+  background: linear-gradient(180deg, var(--honey), var(--peach));
+  opacity: 0.55;
 }
 
-.fancy-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(146, 64, 14, 0.6);
+/* ── Sticky honey note ────────────────────────────────────── */
+.note-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--note);
+  box-shadow: 0 1px 2px rgba(120, 92, 62, 0.07);
 }
 
-/* Subtle entrance used on first paint of major surfaces. */
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ── Friendly terminal / assistant card ───────────────────── */
+.console-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(224, 162, 60, 0.16), transparent 55%),
+    linear-gradient(160deg, var(--console-2), var(--console));
+  color: var(--console-ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 10px 26px rgba(58, 46, 40, 0.28);
 }
 
-.rise-in {
-  animation: rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+/* ═══════════════════════════════════════════════════════════
+   🏷️  TABS / FILTER CHIPS — paper notebook dividers
+   ═══════════════════════════════════════════════════════════ */
+.tab-chip {
+  border: 1px solid var(--line);
+  border-radius: 9px 9px 4px 4px;
+  background: var(--note);
+  color: var(--ink-soft);
+  padding: 0.3rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-spring), background 160ms ease, color 160ms ease;
 }
 
-@keyframes sun-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.95;
-  }
-  50% {
-    transform: scale(1.06);
-    opacity: 1;
-  }
+.tab-chip:hover {
+  background: var(--peach-tint);
+  color: var(--ink);
+  transform: translateY(-1px);
 }
 
+.tab-chip[data-active="true"] {
+  background: var(--console);
+  border-color: var(--console);
+  color: var(--console-ink);
+  transform: translateY(-1px);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   🔘  SOFT BUTTON — small cozy rounded label
+   ═══════════════════════════════════════════════════════════ */
 .soft-button {
-  border: 1px solid rgba(146, 64, 14, 0.12);
-  border-radius: 999px;
-  background: #ffffff;
-  padding: 0.65rem 1.1rem;
-  font-weight: 900;
-  color: #292524;
-  box-shadow: 0 4px 0 #d6a34d;
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: var(--panel);
+  padding: 0.5rem 0.9rem;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--ink);
+  box-shadow: 0 2px 0 rgba(120, 92, 62, 0.16), 0 2px 6px rgba(120, 92, 62, 0.08);
+  transition: transform 160ms var(--ease-spring), background 160ms ease, box-shadow 160ms ease;
+  cursor: pointer;
 }
 
 .soft-button:hover {
-  background: #fff7ed;
+  background: var(--peach-tint);
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 #d6a34d;
+  box-shadow: 0 3px 0 rgba(120, 92, 62, 0.18), 0 5px 12px rgba(120, 92, 62, 0.12);
 }
 
 .soft-button:active {
-  box-shadow: none;
-  transform: translateY(2px);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(120, 92, 62, 0.16);
 }
 
 .soft-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
   transform: none;
-  box-shadow: 0 4px 0 #d6a34d;
+  box-shadow: 0 2px 0 rgba(120, 92, 62, 0.12);
 }
 
-/* Gentle hover lift for interactive cards/tiles. */
-.lift-card {
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+/* primary action buttons (tonal) */
+.btn-tonal {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  font-family: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-spring), box-shadow 160ms ease, filter 160ms ease;
 }
 
+.btn-tonal:hover { transform: translateY(-1px); filter: brightness(1.02); }
+.btn-tonal:active { transform: translateY(1px); }
+.btn-tonal:disabled { cursor: not-allowed; opacity: 0.45; transform: none; }
+
+/* ═══════════════════════════════════════════════════════════
+   🃏  LIFT CARD
+   ═══════════════════════════════════════════════════════════ */
+.lift-card { transition: transform 200ms var(--ease-spring), box-shadow 200ms ease; }
 .lift-card:hover {
   transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(120, 92, 62, 0.14);
 }
 
-/* Readable 2D track shown when the WebGL board can't initialise. */
-.board-fallback {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
-  gap: 0.5rem;
+/* ═══════════════════════════════════════════════════════════
+   📜  SCROLLBAR
+   ═══════════════════════════════════════════════════════════ */
+.fancy-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 92, 62, 0.32) transparent;
+}
+.fancy-scroll::-webkit-scrollbar { width: 8px; }
+.fancy-scroll::-webkit-scrollbar-track { background: transparent; }
+.fancy-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(120, 92, 62, 0.3);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.fancy-scroll::-webkit-scrollbar-thumb:hover { background: rgba(120, 92, 62, 0.45); background-clip: padding-box; }
+
+/* ═══════════════════════════════════════════════════════════
+   🎬  ENTRANCE / SUBTLE MOTION
+   ═══════════════════════════════════════════════════════════ */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: rise-in 460ms var(--ease-smooth) both; }
+
+@keyframes page-enter-anim {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-enter { animation: page-enter-anim 420ms var(--ease-smooth) both; }
+
+/* ── Shimmer (AI thinking) ────────────────────────────────── */
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 246, 224, 0.35) 50%, transparent 65%);
+  background-size: 200% 100%;
+  animation: shimmer-sweep 2.4s ease-in-out infinite;
+  pointer-events: none;
+  border-radius: inherit;
+}
+@keyframes shimmer-sweep {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
-.board-fallback-space {
-  position: relative;
+/* ── Glow pulse (gentle) ──────────────────────────────────── */
+@keyframes glow-pulse-anim {
+  0%, 100% { box-shadow: 0 0 0 0 var(--purple-tint); }
+  50%      { box-shadow: 0 0 0 6px transparent; }
+}
+.glow-pulse { animation: glow-pulse-anim 2.4s ease-in-out infinite; }
+
+/* ── Trophy (kept, calmer) ────────────────────────────────── */
+@keyframes trophy-glow-anim {
+  0%   { transform: scale(0.7); opacity: 0; }
+  60%  { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.trophy-glow { animation: trophy-glow-anim 600ms var(--ease-spring) both; }
+
+/* ═══════════════════════════════════════════════════════════
+   🍞  TOAST
+   ═══════════════════════════════════════════════════════════ */
+@keyframes toast-enter-anim {
+  0%   { transform: translateX(110%); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.toast-enter { animation: toast-enter-anim 420ms var(--ease-spring) both; }
+
+/* ═══════════════════════════════════════════════════════════
+   🎰  MODAL OVERLAY
+   ═══════════════════════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
-  min-height: 78px;
-  flex-direction: column-reverse;
   align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  border: 2px solid rgba(101, 58, 21, 0.3);
-  border-radius: 0.85rem;
-  background: linear-gradient(160deg, rgba(255, 250, 222, 0.96), rgba(240, 197, 117, 0.96));
-  padding: 1.4rem 0.25rem 0.4rem;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  justify-content: center;
+  background: rgba(58, 46, 40, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: overlay-in 240ms ease-out both;
 }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 
-@keyframes camel-hop {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  35% {
-    transform: translateY(-8px) rotate(-2deg);
-  }
-  70% {
-    transform: translateY(-3px) rotate(2deg);
-  }
+@keyframes modal-content-enter-anim {
+  0%   { transform: scale(0.94) translateY(12px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.modal-content-enter { animation: modal-content-enter-anim 320ms var(--ease-spring) both; }
+
+/* ═══════════════════════════════════════════════════════════
+   🎲  DICE ANIMATIONS
+   ═══════════════════════════════════════════════════════════ */
+.dice-roll-modal {
+  background:
+    radial-gradient(120% 80% at 80% 0%, rgba(240, 184, 148, 0.2), transparent 55%),
+    linear-gradient(180deg, var(--panel), var(--panel-2));
 }
 
 @keyframes dice-card-shake {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-  }
-  20% {
-    transform: translate(-5px, 2px) rotate(-1.5deg) scale(1.01);
-  }
-  40% {
-    transform: translate(5px, -3px) rotate(1.5deg) scale(0.99);
-  }
-  60% {
-    transform: translate(-3px, -2px) rotate(-1deg) scale(1.01);
-  }
-  80% {
-    transform: translate(4px, 3px) rotate(1deg) scale(1);
-  }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25%      { transform: translate(-3px, 2px) rotate(-1.5deg); }
+  50%      { transform: translate(3px, -2px) rotate(1.5deg); }
+  75%      { transform: translate(-2px, 1px) rotate(-1deg); }
 }
-
 @keyframes dice-result-arrive {
-  0% {
-    transform: scale(0.9) rotate(-2deg);
-    opacity: 0.5;
-  }
-  70% {
-    transform: scale(1.03) rotate(1deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(0);
-  }
+  0%   { transform: scale(0.7) rotate(-4deg); opacity: 0; }
+  60%  { transform: scale(1.04) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
 }
+.dice-result-card-rolling { animation: dice-card-shake 320ms ease-in-out infinite; }
+.dice-result-card-final { animation: dice-result-arrive 460ms var(--ease-spring) both; }
 
-.camel-hop {
-  animation: camel-hop 700ms ease-in-out;
+/* ═══════════════════════════════════════════════════════════
+   🐫  CAMEL ANIMATIONS / TOKENS (2D fallback)
+   ═══════════════════════════════════════════════════════════ */
+@keyframes camel-hop {
+  0%   { transform: translateY(0) scale(1); }
+  35%  { transform: translateY(-10px) scale(1.05); }
+  70%  { transform: translateY(2px) scale(0.98); }
+  100% { transform: translateY(0) scale(1); }
 }
+.camel-hop { animation: camel-hop 680ms var(--ease-spring); }
 
-.dice-roll-modal {
-  background:
-    linear-gradient(rgba(255, 246, 211, 0.94), rgba(255, 233, 174, 0.96)),
-    url("/background.png") center / cover;
-}
-
-.dice-result-card-rolling {
-  animation: dice-card-shake 300ms ease-in-out infinite;
-}
-
-.dice-result-card-final {
-  animation: dice-result-arrive 420ms ease-out both;
-}
-
-.game-screen {
-  background:
-    linear-gradient(rgba(222, 172, 85, 0.28), rgba(211, 143, 53, 0.34)),
-    url("/background.png") center top / cover fixed;
-}
-
-.race-board-shell {
-  position: relative;
-  overflow: hidden;
-  border: 3px solid rgba(111, 63, 19, 0.35);
-  border-radius: 2rem;
-  background:
-    linear-gradient(rgba(255, 217, 139, 0.12), rgba(201, 126, 37, 0.12)),
-    url("/background.png") center / cover;
-  box-shadow:
-    inset 0 0 40px rgba(111, 63, 19, 0.2),
-    0 10px 24px rgba(90, 50, 13, 0.18);
-}
-
-.race-board {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  isolation: isolate;
-}
-
-.race-track-ring {
-  position: absolute;
-  inset: 8%;
-  z-index: -1;
-  border: clamp(44px, 7vw, 78px) solid rgba(181, 105, 35, 0.54);
-  border-radius: 50%;
-  background: rgba(255, 213, 117, 0.28);
-  box-shadow:
-    0 0 0 3px rgba(116, 68, 25, 0.22),
-    inset 0 0 0 3px rgba(116, 68, 25, 0.18),
-    inset 0 12px 30px rgba(139, 77, 20, 0.14);
-}
-
-.race-track-ring::after {
-  position: absolute;
-  inset: -30px;
-  border: 2px dashed rgba(105, 61, 24, 0.2);
-  border-radius: 50%;
-  content: "";
-}
-
-.race-board-center {
-  position: absolute;
-  inset: 25%;
-  z-index: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 237, 170, 0.7), rgba(237, 172, 65, 0.18) 66%, transparent 67%);
-  pointer-events: none;
-}
-
-.center-sun {
-  position: absolute;
-  left: 50%;
-  top: 47%;
-  width: 74%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 234, 134, 0.72), rgba(255, 215, 93, 0.08) 68%);
-}
-
-.center-oasis,
-.center-pyramid,
-.center-palm,
-.center-cactus {
-  position: absolute;
-  object-fit: contain;
-  filter: drop-shadow(0 7px 5px rgba(86, 48, 15, 0.22));
-}
-
-.center-oasis {
-  left: 50%;
-  bottom: 6%;
-  z-index: 4;
-  width: 58%;
-  transform: translateX(-50%);
-}
-
-.center-pyramid {
-  z-index: 1;
-}
-
-.center-pyramid-back {
-  left: 16%;
-  top: 11%;
-  width: 36%;
-}
-
-.center-pyramid-front {
-  right: 13%;
-  top: 20%;
-  width: 29%;
-}
-
-.center-palm {
-  left: 3%;
-  bottom: 12%;
-  z-index: 3;
-  width: 27%;
-}
-
-.center-cactus {
-  right: 7%;
-  bottom: 18%;
-  z-index: 3;
-  width: 17%;
-}
-
-.center-banner {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  z-index: 5;
+.board-fallback {
   display: grid;
-  transform: translate(-50%, -50%) rotate(-2deg);
-  color: #7c2d12;
-  font-weight: 1000;
-  line-height: 0.85;
-  text-align: center;
-  text-shadow:
-    0 2px 0 #fff0b0,
-    0 4px 0 rgba(116, 61, 16, 0.18);
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 0.6rem;
 }
-
-.center-banner span {
-  font-size: clamp(1rem, 4vw, 2.75rem);
-  letter-spacing: 0.03em;
-}
-
-.center-banner small {
-  margin-top: 0.45rem;
-  font-size: clamp(0.35rem, 1vw, 0.65rem);
-  letter-spacing: 0.22em;
-}
-
-.race-space {
-  position: absolute;
-  left: var(--space-x);
-  top: var(--space-y);
-  z-index: 10;
+.board-fallback-space {
+  position: relative;
   display: flex;
-  width: clamp(54px, 12%, 108px);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  align-items: center;
-  justify-content: center;
-  border: 2px solid rgba(101, 58, 21, 0.44);
-  border-radius: 24% 24% 32% 32%;
-  background:
-    linear-gradient(145deg, rgba(255, 250, 209, 0.94), rgba(238, 184, 85, 0.96)),
-    url("/background.png") center / 300%;
-  box-shadow:
-    0 4px 0 rgba(126, 70, 19, 0.35),
-    0 8px 12px rgba(83, 46, 15, 0.16),
-    inset 0 2px 0 rgba(255, 255, 255, 0.55);
-}
-
-.race-space::before {
-  position: absolute;
-  inset: 7%;
-  border: 1px dashed rgba(113, 65, 23, 0.22);
-  border-radius: 20%;
-  content: "";
-}
-
-.race-space-leader {
-  border-color: #15803d;
-  box-shadow:
-    0 4px 0 #166534,
-    0 0 0 4px rgba(134, 239, 172, 0.7);
-}
-
-.race-space-last {
-  border-color: #e11d48;
-  box-shadow:
-    0 4px 0 #9f1239,
-    0 0 0 4px rgba(254, 205, 211, 0.72);
-}
-
-.race-space-finish {
-  border-color: #292524;
-  background:
-    repeating-conic-gradient(#292524 0 25%, #fff8df 0 50%) 50% / 16px 16px;
-  box-shadow:
-    0 4px 0 #292524,
-    0 0 0 4px rgba(255, 247, 214, 0.8);
-}
-
-.race-space-label {
-  position: absolute;
-  left: 50%;
-  top: 4px;
-  z-index: 20;
-  display: flex;
-  min-width: 24px;
-  transform: translateX(-50%);
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border: 1px solid rgba(88, 48, 15, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 249, 224, 0.92);
-  padding: 1px 5px;
-  color: #3f2613;
-  font-size: clamp(0.55rem, 1.3vw, 0.72rem);
-  font-weight: 1000;
-  line-height: 1.2;
-  box-shadow: 0 1px 3px rgba(85, 46, 12, 0.16);
-}
-
-.race-space-label small {
-  font-size: 0.43rem;
-  letter-spacing: 0.04em;
-}
-
-.race-camel-groups {
-  position: absolute;
-  inset: 12% 4% 3%;
-  z-index: 5;
-}
-
-.race-camel-group {
-  position: absolute;
-  left: var(--group-x);
-  top: var(--group-y);
-  display: flex;
-  transform: translate(-50%, -50%);
+  min-height: 80px;
   flex-direction: column-reverse;
   align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--note);
+  padding: 1.4rem 0.25rem 0.4rem;
+  box-shadow: 0 1px 2px rgba(120, 92, 62, 0.07);
+  transition: border-color 180ms ease, transform 180ms ease;
 }
+.board-fallback-space:hover { border-color: var(--honey); transform: translateY(-1px); }
 
 .camel-token {
   position: relative;
   flex: none;
   border-radius: 45%;
-  filter: drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+  filter: drop-shadow(0 3px 2px rgba(72, 39, 13, 0.28));
+  transition: filter 180ms ease, transform 180ms var(--ease-spring);
 }
-
+.camel-token:hover { transform: scale(1.08); z-index: 10; }
 .camel-token img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  user-select: none;
+  display: block; width: 100%; height: 100%;
+  object-fit: contain; user-select: none; -webkit-user-drag: none;
 }
-
-.camel-token-small {
-  width: 3rem;
-  height: 2.8rem;
-}
-
-.camel-token-normal {
-  width: 4rem;
-  height: 3.8rem;
-}
-
-.camel-token-track {
-  width: clamp(30px, 5.8vw, 54px);
-  height: clamp(30px, 5.8vw, 54px);
-}
-
-.race-camel-group-stacked .camel-token-track {
-  margin-top: clamp(-23px, -2.8vw, -13px);
-}
-
-.race-camel-group-stacked .camel-token-track:first-child {
-  margin-top: 0;
-}
-
-.race-camel-groups-3 .camel-token-track,
-.race-camel-groups-4 .camel-token-track,
-.race-camel-groups-5 .camel-token-track,
-.race-camel-groups-6 .camel-token-track,
-.race-camel-groups-7 .camel-token-track {
-  width: clamp(21px, 4vw, 36px);
-  height: clamp(21px, 4vw, 36px);
-}
-
-.race-camel-groups-6 .camel-token-track,
-.race-camel-groups-7 .camel-token-track {
-  width: clamp(18px, 3.4vw, 30px);
-  height: clamp(18px, 3.4vw, 30px);
-}
-
+.camel-token-small  { width: 3rem;  height: 2.8rem; }
+.camel-token-normal { width: 4rem;  height: 3.8rem; }
+.camel-token-track  { width: clamp(30px, 5.8vw, 54px); height: clamp(30px, 5.8vw, 54px); }
+.race-camel-group-stacked .camel-token-track { margin-top: clamp(-23px, -2.8vw, -13px); }
+.race-camel-group-stacked .camel-token-track:first-child { margin-top: 0; }
 .camel-token-leader {
-  filter:
-    drop-shadow(0 0 3px #86efac)
-    drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+  filter: drop-shadow(0 0 5px #a6d39a) drop-shadow(0 3px 2px rgba(72, 39, 13, 0.28));
 }
-
 .camel-token-last {
-  filter:
-    drop-shadow(0 0 3px #fecdd3)
-    drop-shadow(0 3px 2px rgba(72, 39, 13, 0.32));
+  filter: drop-shadow(0 0 5px #f0b6a6) drop-shadow(0 3px 2px rgba(72, 39, 13, 0.28));
 }
 
+/* ═══════════════════════════════════════════════════════════
+   🏠  HOME — gentle floating motes + hero
+   ═══════════════════════════════════════════════════════════ */
+@keyframes sand-particle-float {
+  0%   { transform: translateY(110vh) translateX(0); opacity: 0; }
+  10%  { opacity: 0.5; }
+  90%  { opacity: 0.5; }
+  100% { transform: translateY(-10vh) translateX(24px); opacity: 0; }
+}
+.sand-particle { animation: sand-particle-float 12s linear infinite; }
+
+@keyframes hero-camel-bounce {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+.hero-camel-bounce { animation: hero-camel-bounce 2.6s ease-in-out infinite; }
+
+@keyframes btn-ripple-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--purple-tint); }
+  70%  { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.btn-ripple:not(:disabled) { animation: btn-ripple-pulse 2.4s ease-in-out infinite; }
+.btn-ripple:hover, .btn-ripple:active { animation: none; }
+
+/* ═══════════════════════════════════════════════════════════
+   📱  RESPONSIVE
+   ═══════════════════════════════════════════════════════════ */
 @media (max-width: 640px) {
-  .race-board-shell {
-    margin-inline: -0.5rem;
-    border-radius: 1.25rem;
-  }
-
-  .race-track-ring {
-    inset: 9%;
-    border-width: 40px;
-  }
-
-  .race-space {
-    width: 52px;
-  }
-
-  .race-space-label small {
-    display: none;
-  }
-
-  .center-banner span {
-    font-size: 1rem;
-  }
+  .panel-card { border-radius: 13px; }
 }
 
+/* ═══════════════════════════════════════════════════════════
+   ♿  REDUCED MOTION
+   ═══════════════════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
-  .camel-hop,
-  .dice-result-card-rolling,
-  .dice-result-card-final,
-  .rise-in {
-    animation: none;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
+  .camel-hop, .dice-result-card-rolling, .dice-result-card-final, .rise-in,
+  .page-enter, .shimmer::after, .trophy-glow, .glow-pulse, .toast-enter,
+  .sand-particle, .hero-camel-bounce, .btn-ripple {
+    animation: none !important;
+  }
+  .lift-card:hover, .soft-button:hover { transform: none; }
+}
 
-  .lift-card:hover,
-  .soft-button:hover {
-    transform: none;
-  }
+/* ═══════════════════════════════════════════════════════════
+   🖨️  PRINT
+   ═══════════════════════════════════════════════════════════ */
+@media print {
+  .sand-particle, .modal-overlay { display: none !important; }
+  body { background: white; color: black; }
 }

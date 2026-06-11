@@ -330,8 +330,9 @@ function ToastStack({ toasts }: { toasts: Toast[] }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="rounded-2xl bg-stone-950 px-4 py-3 text-sm font-black text-amber-100 shadow-[0_18px_45px_rgba(0,0,0,0.25)]"
+          className="toast-enter console-card flex items-center gap-3 px-5 py-3.5 text-sm font-bold"
         >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-base">✨</span>
           {toast.message}
         </div>
       ))}

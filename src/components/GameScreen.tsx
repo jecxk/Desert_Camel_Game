@@ -15,7 +15,7 @@ import type {
   RacingCamelId,
 } from '../types/game'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
@@ -68,20 +68,24 @@ export function GameScreen({
     .reverse()
   const canAct = game.gamePhase === 'playing' && !isAITurn && !isDiceRolling
   const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
+  const [leftWidth, setLeftWidth] = useState(270)
+  const [rightWidth, setRightWidth] = useState(320)
 
   return (
-    <main className="game-screen min-h-screen overflow-x-hidden text-stone-950">
-      <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-4 lg:grid-cols-[300px_minmax(0,1fr)_360px]">
-        <header className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-900/10 bg-[#fff4d7]/95 px-5 py-4 shadow-[0_14px_40px_rgba(77,45,18,0.2)] backdrop-blur-sm lg:col-span-3">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-orange-900">
-              Chặng {game.currentLeg} / {formatGamePhase(game.gamePhase)}
-            </p>
-            <h1 className="text-3xl font-black">Đua Lạc Đà Sa Mạc</h1>
+    <main className="game-screen flex h-screen flex-col overflow-hidden text-[var(--ink)]">
+      <header className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--panel)] px-4 py-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] bg-[var(--note)] text-base" aria-hidden="true">🐪</span>
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">Đua Lạc Đà Sa Mạc</h1>
+              <p className="mono text-[0.64rem] font-bold uppercase tracking-[0.14em] text-[var(--ink-soft)]">
+                <span className="text-[var(--leaf-deep)]">●</span> chặng {game.currentLeg} · {formatGamePhase(game.gamePhase)}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             <button className="soft-button" type="button" onClick={() => setShowHowToPlay(true)}>
-              Cách chơi
+              📖 Cách chơi
             </button>
             <button
               className="soft-button"
@@ -91,7 +95,7 @@ export function GameScreen({
               aria-label="Hoàn tác hành động gần nhất"
               title={canUndo ? 'Hoàn tác hành động gần nhất.' : 'Hiện chưa thể hoàn tác.'}
             >
-              Hoàn tác
+              ↩️ Hoàn tác
             </button>
             <button
               className="soft-button"
@@ -99,16 +103,20 @@ export function GameScreen({
               onClick={onResetGame}
               aria-label="Đặt lại ván chơi và xóa ván đã lưu"
             >
-              Đặt lại
+              🔄 Đặt lại
             </button>
             <button className="soft-button" type="button" onClick={onBackToSetup}>
-              Thiết lập
+              ⚙️ Thiết lập
             </button>
           </div>
         </header>
 
-        <aside className="grid content-start gap-5">
-          <Panel title="Người đang chơi">
+      <div
+        className="grid min-h-0 flex-1 grid-cols-1"
+        style={{ gridTemplateColumns: `${leftWidth}px 5px minmax(0,1fr) 5px ${rightWidth}px` }}
+      >
+        <aside className="fancy-scroll relative flex min-h-0 flex-col overflow-y-auto border-r border-[var(--line)] bg-[var(--panel)]">
+          <Panel title="Người đang chơi" icon="👤" bodyClass="-mx-3 -mb-2.5">
             <CurrentPlayerCard
               currentPlayer={currentPlayer}
               game={game}
@@ -117,10 +125,10 @@ export function GameScreen({
             />
           </Panel>
 
-          <Panel title="Hành động">
-            <div className="grid gap-3">
+          <Panel title="Hành động" icon="⚡">
+            <div className="grid gap-1.5">
               <ActionButton
-                label="Tung xúc xắc"
+                label="🎲 Tung xúc xắc"
                 helper={canAct ? 'Chọn ngẫu nhiên một xúc xắc lạc đà, +1 xu.' : getDisabledReason(game.gamePhase, isAITurn)}
                 disabled={!canAct}
                 tone="orange"
@@ -128,14 +136,14 @@ export function GameScreen({
                 ariaLabel="Tung ngẫu nhiên một xúc xắc lạc đà còn lại"
               />
               <ActionButton
-                label="Lấy vé cược chặng"
+                label="🎫 Lấy vé cược chặng"
                 helper={canAct ? 'Chọn một vé trong khu cược.' : getDisabledReason(game.gamePhase, isAITurn)}
                 disabled
                 tone="amber"
                 ariaLabel="Lấy một vé cược chặng trong khu cược"
               />
               <ActionButton
-                label="Cược thắng chung cuộc"
+                label="🏆 Cược thắng chung cuộc"
                 helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn)}
                 disabled={!canAct}
                 tone="blue"
@@ -143,7 +151,7 @@ export function GameScreen({
                 ariaLabel="Mở cửa sổ cược thắng chung cuộc"
               />
               <ActionButton
-                label="Cược về cuối"
+                label="💀 Cược về cuối"
                 helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn)}
                 disabled={!canAct}
                 tone="purple"
@@ -151,7 +159,7 @@ export function GameScreen({
                 ariaLabel="Mở cửa sổ cược về cuối chung cuộc"
               />
               <ActionButton
-                label="Đặt bẫy sa mạc"
+                label="🌵 Đặt bẫy sa mạc"
                 helper={
                   canAct
                     ? 'Đặt bẫy ốc đảo (+1) hoặc ảo ảnh (-1) lên một ô trống.'
@@ -163,54 +171,60 @@ export function GameScreen({
                 ariaLabel="Mở cửa sổ đặt bẫy sa mạc"
               />
               <button
-                className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-[0_5px_0_#14532d] transition hover:bg-emerald-500 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-45"
+                className="btn-tonal rounded-lg px-3 py-2 text-sm text-white"
+                style={{ background: 'var(--leaf)', color: '#fff' }}
                 type="button"
                 disabled={game.gamePhase !== 'leg-scoring'}
                 onClick={onScoreLeg}
                 title={game.gamePhase === 'leg-scoring' ? 'Tính các vé cược chặng đang có.' : 'Khả dụng sau khi cả bảy xúc xắc đã được tung.'}
                 aria-label="Tính điểm chặng hiện tại"
               >
-                Tính điểm chặng
+                ✅ Tính điểm chặng
               </button>
             </div>
           </Panel>
 
-          <Panel title="Tình trạng cuộc đua">
-            <div className="grid gap-2 text-sm font-semibold">
-              <StatusRow label="Dẫn đầu" camel={leadingCamel} tone="emerald" />
-              <StatusRow label="Cuối đoàn" camel={lastCamel} tone="rose" />
-              <p className="rounded-xl bg-[#fff9e8] p-3">
-                Cược thắng chung cuộc: <strong>{game.finalWinnerBets.length}</strong>
-              </p>
-              <p className="rounded-xl bg-[#fff9e8] p-3">
-                Cược về cuối: <strong>{game.finalLoserBets.length}</strong>
-              </p>
+          <Panel title="Tình trạng cuộc đua" icon="📊">
+            <div className="grid gap-1.5 text-sm font-semibold">
+              <StatusRow label="🥇 Dẫn đầu" camel={leadingCamel} tone="emerald" />
+              <StatusRow label="🐌 Cuối đoàn" camel={lastCamel} tone="rose" />
+              <div className="grid grid-cols-2 gap-1.5">
+                <p className="note-card px-2.5 py-1.5 text-xs">🏆 Thắng: <strong>{game.finalWinnerBets.length}</strong></p>
+                <p className="note-card px-2.5 py-1.5 text-xs">💀 Cuối: <strong>{game.finalLoserBets.length}</strong></p>
+              </div>
             </div>
           </Panel>
 
-          <Panel title="Tóm tắt luật">
+          <Panel title="Tóm tắt luật" icon="📜">
             <RulesSummaryCard />
           </Panel>
         </aside>
 
-        <section className="grid min-w-0 content-start gap-5">
+        <ColumnResizer onResize={(dx) => setLeftWidth((w) => clampWidth(w + dx))} />
+
+        <section className="fancy-scroll flex min-h-0 min-w-0 flex-col overflow-y-auto bg-[var(--page)]">
           {game.gamePhase === 'game-over' && game.finalScoringSummary && (
-            <section className="rounded-2xl bg-stone-950 p-5 text-amber-100 shadow-[0_18px_45px_rgba(46,28,12,0.25)]">
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-amber-300">
-                Kết thúc ván
-              </p>
-              <h2 className="mt-1 text-3xl font-black">{game.winner?.name ?? 'Không ai'} thắng.</h2>
+            <section className="console-card trophy-glow m-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="mono text-[0.64rem] font-bold uppercase tracking-[0.18em] text-[var(--honey)]">
+                  🏁 kết thúc ván
+                </p>
+                <h2 className="text-xl font-extrabold text-[var(--console-ink)]">
+                  🏆 {game.winner?.name ?? 'Không ai'} thắng!
+                </h2>
+              </div>
               <button
-                className="mt-4 rounded-xl bg-amber-300 px-4 py-3 text-sm font-black text-stone-950"
+                className="btn-tonal px-4 py-2 text-sm"
+                style={{ background: 'var(--honey)', color: '#3a302c', border: 'none' }}
                 type="button"
                 onClick={() => setShowFinalSummary(true)}
               >
-                Xem tính điểm cuối
+                📊 Xem tính điểm cuối
               </button>
             </section>
           )}
 
-          <Panel title="Đường đua">
+          <Panel title="Đường đua" icon="🏜️" bodyClass="-mx-3 -mb-2.5">
             <ErrorBoundary
               fallback={
                 <BoardFallback
@@ -232,12 +246,12 @@ export function GameScreen({
             </ErrorBoundary>
           </Panel>
 
-          <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
-            <Panel title="Tháp xúc xắc">
+          <div className="grid xl:grid-cols-[1fr_1.2fr] xl:divide-x xl:divide-[var(--line)]">
+            <Panel title="Tháp xúc xắc" icon="🎲">
               <DicePanel game={game} lastDiceRoll={lastDiceRoll} camelById={camelById} />
             </Panel>
 
-            <Panel title="Khu cược chặng">
+            <Panel title="Khu cược chặng" icon="🎫">
               <BettingMarket
                 game={game}
                 isAITurn={isAITurn}
@@ -247,42 +261,48 @@ export function GameScreen({
           </div>
         </section>
 
-        <aside className="grid content-start gap-5">
-          <Panel title="Bảng điểm">
+        <ColumnResizer onResize={(dx) => setRightWidth((w) => clampWidth(w - dx))} />
+
+        <aside className="fancy-scroll flex min-h-0 flex-col overflow-y-auto border-l border-[var(--line)] bg-[var(--panel)]">
+          <Panel title="Bảng điểm" icon="💰">
             <Scoreboard players={playerRanking} currentPlayerId={currentPlayer.id} camelById={camelById} />
           </Panel>
 
           {game.lastLegScoringSummary && (
-            <Panel title={`Kết quả chặng ${game.lastLegScoringSummary.leg}`}>
+            <Panel title={`Kết quả chặng ${game.lastLegScoringSummary.leg}`} icon="📋">
               <button
-                className="w-full rounded-xl bg-stone-950 px-4 py-3 text-sm font-black text-amber-100"
+                className="btn-tonal w-full px-4 py-3 text-sm"
+                style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
                 type="button"
                 onClick={() => setShowLegSummary(true)}
               >
-                Mở tóm tắt
+                📊 Mở tóm tắt
               </button>
             </Panel>
           )}
 
-          <Panel title="Nhật ký ván chơi">
+          <Panel title="Nhật ký ván chơi" icon="📝">
             <LogFilters activeFilter={logFilter} onChange={setLogFilter} />
-            <div className="fancy-scroll max-h-80 overflow-y-auto pr-1">
-              <div className="grid gap-2">
+            <div className="fancy-scroll max-h-72 overflow-y-auto pr-1">
+              <div className="grid gap-1.5">
                 {newestLogEntries.map((entry, index) => (
                   <p
                     key={entry.id}
-                    className={`rounded-xl p-3 text-sm font-semibold ${
-                      index === 0 ? 'bg-amber-200 text-stone-950' : 'bg-[#fff9e8] text-stone-700'
+                    className={`rounded-lg border-l-[3px] px-2.5 py-1.5 text-[0.8rem] font-semibold transition-colors ${
+                      index === 0
+                        ? 'border-[var(--honey)] bg-[var(--note)] text-[var(--ink)]'
+                        : 'border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink-soft)]'
                     }`}
                   >
-                    <span className="mb-1 block text-xs font-black uppercase tracking-[0.14em] opacity-70">
-                      Lượt {entry.turn + 1} / {formatLogTime(entry.timestamp)} / {formatLogCategory(entry.category)}
+                    <span className="mono mb-0.5 flex items-center gap-1.5 text-[0.6rem] font-bold uppercase tracking-[0.1em] opacity-70">
+                      <span>{getLogCategoryIcon(entry.category)}</span>
+                      lượt {entry.turn + 1} · {formatLogTime(entry.timestamp)}
                     </span>
                     {entry.text}
                   </p>
                 ))}
                 {newestLogEntries.length === 0 && (
-                  <p className="rounded-xl bg-[#fff9e8] p-3 text-sm font-semibold text-stone-700">
+                  <p className="note-card px-2.5 py-2 text-sm font-semibold text-[var(--ink-soft)]">
                     Không có nhật ký nào cho bộ lọc này.
                   </p>
                 )}
@@ -376,7 +396,7 @@ export function GameScreen({
                 </button>
               ))}
               {validTrapSpaces.length === 0 && (
-                <p className="col-span-6 rounded-xl bg-[#fff9e8] p-3 text-sm font-semibold">
+                <p className="col-span-6 rounded-xl bg-[#f4ead6] p-3 text-sm font-semibold">
                   Không còn ô hợp lệ để đặt bẫy.
                 </p>
               )}
@@ -420,24 +440,20 @@ export function GameScreen({
 }
 
 function RulesSummaryCard() {
+  const rules = [
+    ['🎯 Lượt chơi', 'Tung xúc xắc, lấy vé cược chặng hoặc đặt cược thắng/về cuối chung cuộc.'],
+    ['🐪 Chồng lạc đà', 'Lạc đà phía dưới kéo theo mọi lạc đà phía trên khi di chuyển.'],
+    ['🫏 Hai chú lừa', 'Lừa đi ngược chiều, có thể kéo chồng phía trên lùi xa đích và không được xếp hạng.'],
+    ['💰 Tính điểm', 'Cược chặng tính sau mọi xúc xắc. Cược chung cuộc tính khi cán đích.'],
+  ]
   return (
-    <div className="grid gap-3 text-sm font-semibold text-stone-700">
-      <div className="rounded-xl bg-[#fff9e8] p-3">
-        <p className="font-black text-stone-950">Lượt chơi</p>
-        <p>Tung xúc xắc, lấy vé cược chặng hoặc đặt cược thắng/về cuối chung cuộc.</p>
-      </div>
-      <div className="rounded-xl bg-[#fff9e8] p-3">
-        <p className="font-black text-stone-950">Chồng lạc đà</p>
-        <p>Lạc đà phía dưới kéo theo mọi lạc đà phía trên khi di chuyển.</p>
-      </div>
-      <div className="rounded-xl bg-[#fff9e8] p-3">
-        <p className="font-black text-stone-950">Hai chú lừa</p>
-        <p>Lừa đi ngược chiều, có thể kéo chồng phía trên lùi xa đích và không được xếp hạng.</p>
-      </div>
-      <div className="rounded-xl bg-[#fff9e8] p-3">
-        <p className="font-black text-stone-950">Tính điểm</p>
-        <p>Cược chặng tính sau mọi xúc xắc. Cược chung cuộc tính khi cán đích.</p>
-      </div>
+    <div className="grid gap-1.5 text-xs font-semibold text-[var(--ink-soft)]">
+      {rules.map(([title, body]) => (
+        <div key={title} className="note-card px-2.5 py-1.5">
+          <p className="font-extrabold text-[var(--ink)]">{title}</p>
+          <p className="leading-snug">{body}</p>
+        </div>
+      ))}
     </div>
   )
 }
@@ -552,7 +568,6 @@ function RaceBoard({
   const containerRef = useRef<HTMLDivElement>(null)
   const applyStateRef = useRef<((g: GameState) => void) | null>(null)
   const gameRef = useRef(game)
-  gameRef.current = game
 
   useEffect(() => {
     const container = containerRef.current
@@ -829,13 +844,14 @@ function RaceBoard({
   }, [game.board.length])
 
   useEffect(() => {
+    gameRef.current = game
     applyStateRef.current?.(game)
   }, [game])
 
   return (
     <div
       ref={containerRef}
-      className="h-[420px] w-full overflow-hidden rounded-2xl shadow-inner sm:h-[520px]"
+      className="h-[clamp(360px,52vh,560px)] w-full overflow-hidden"
       aria-label="Đường đua vòng tròn 3D"
       title={`Dẫn đầu: ${camelById.get(leadingCamelId ?? '' as Camel['id'])?.name ?? '—'} / Cuối: ${camelById.get(lastCamelId ?? '' as Camel['id'])?.name ?? '—'}${movingCamelId ? ` / Vừa đi: ${camelById.get(movingCamelId)?.name ?? ''}` : ''}`}
     />
@@ -917,25 +933,20 @@ function DicePanel({
   camelById: Map<Camel['id'], Camel>
 }) {
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-2.5">
       <div
         key={lastDiceRoll ? `${lastDiceRoll.camelId}-${lastDiceRoll.value}-${game.rolledDiceThisLeg.length}` : 'waiting'}
-        className="rounded-2xl bg-white p-4 text-center shadow-md"
+        className="note-card px-3 py-2.5 text-center"
       >
         {lastDiceRoll ? (
-          <div className="camel-hop">
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-stone-600">
-              Lần tung gần nhất
-            </p>
-            <div className="mt-3 flex items-center justify-center gap-3">
-              <DiceChip camel={camelById.get(lastDiceRoll.camelId)} />
-              <span className="rounded-xl bg-amber-200 px-5 py-3 text-4xl font-black shadow-inner">
-                {lastDiceRoll.value}
-              </span>
-            </div>
+          <div className="camel-hop flex items-center justify-center gap-2.5">
+            <DiceChip camel={camelById.get(lastDiceRoll.camelId)} />
+            <span className="mono rounded-lg border border-[var(--line)] bg-[var(--panel)] px-4 py-1.5 text-3xl font-bold text-[var(--ink)] shadow-inner">
+              {lastDiceRoll.value}
+            </span>
           </div>
         ) : (
-          <p className="py-6 text-sm font-black uppercase tracking-[0.16em] text-stone-500">
+          <p className="mono py-3 text-sm font-bold uppercase tracking-[0.12em] text-[var(--ink-faint)]">
             Đang chờ tung xúc xắc
           </p>
         )}
@@ -943,20 +954,18 @@ function DicePanel({
 
       <DiceList title="Xúc xắc còn lại" dice={game.availableDice} camelById={camelById} />
       <div>
-        <p className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-stone-700">
+        <p className="mono mb-1.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--ink-soft)]">
           Đã tung trong chặng này
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {game.rolledDiceThisLeg.length > 0 ? (
             game.rolledDiceThisLeg.map((roll, index) => (
-              <span key={`${roll.camelId}-${index}`} className="rounded-xl bg-white px-2 py-1 text-sm font-black shadow-sm">
+              <span key={`${roll.camelId}-${index}`} className="mono note-card px-2 py-0.5 text-xs font-bold">
                 {camelById.get(roll.camelId)?.name ?? roll.camelId} {roll.value}
               </span>
             ))
           ) : (
-            <span className="rounded-xl bg-[#fff9e8] px-3 py-2 text-sm font-semibold">
-              Chưa có
-            </span>
+            <span className="note-card px-2.5 py-1 text-sm font-semibold">Chưa có</span>
           )}
         </div>
       </div>
@@ -974,7 +983,7 @@ function BettingMarket({
   onTakeLegBet: (camelId: RacingCamelId) => void
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2">
       {game.camels.filter(isRacingCamel).map((camel) => {
         const tickets = game.legBetTickets
           .filter((ticket) => ticket.camelId === camel.id)
@@ -982,17 +991,17 @@ function BettingMarket({
         const topAvailableTicket = tickets.find((ticket) => ticket.takenByPlayerId === null)
 
         return (
-          <article key={camel.id} className="rounded-2xl bg-white p-3 shadow-md">
-            <div className="mb-3 flex items-center justify-between">
+          <article key={camel.id} className="note-card p-2.5">
+            <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className={`h-5 w-10 rounded-full border border-stone-900/20 ${camel.colorClass}`} />
-                <p className="font-black">{camel.name}</p>
+                <span className={`h-4 w-8 rounded-full border border-black/10 ${camel.colorClass}`} />
+                <p className="text-sm font-extrabold">{camel.name}</p>
               </div>
-              <p className="text-xs font-black uppercase tracking-[0.14em] text-stone-500">
+              <p className="mono text-[0.58rem] font-bold uppercase tracking-[0.12em] text-[var(--ink-faint)]">
                 cược dẫn đầu
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {tickets.map((ticket) => {
                 const isTaken = ticket.takenByPlayerId !== null
                 const isClickable =
@@ -1001,10 +1010,10 @@ function BettingMarket({
                 return (
                   <button
                     key={ticket.id}
-                    className={`rounded-xl border px-2 py-3 text-center shadow-sm transition ${
+                    className={`rounded-lg border px-2 py-1.5 text-center transition ${
                       isClickable
-                        ? 'border-stone-900 bg-amber-200 hover:-translate-y-0.5 hover:bg-amber-100'
-                        : 'border-stone-900/10 bg-stone-100 opacity-50'
+                        ? 'border-[var(--honey)] bg-[var(--note)] hover:-translate-y-0.5 hover:bg-[var(--peach-tint)]'
+                        : 'border-[var(--line)] bg-[var(--panel-2)] opacity-55'
                     }`}
                     type="button"
                     disabled={!isClickable}
@@ -1017,8 +1026,8 @@ function BettingMarket({
                           : 'Phải lấy vé cao hơn trước.'
                     }
                   >
-                    <span className="block text-lg font-black">+{ticket.value}</span>
-                    <span className="text-xs font-bold text-stone-600">
+                    <span className="mono block text-base font-bold">+{ticket.value}</span>
+                    <span className="text-[0.62rem] font-bold text-[var(--ink-faint)]">
                       {isTaken ? 'Đã lấy' : isClickable ? 'Lấy' : 'Chờ'}
                     </span>
                   </button>
@@ -1046,37 +1055,35 @@ function Scoreboard({
   currentPlayerId: string
   camelById: Map<Camel['id'], Camel>
 }) {
+  const medals = ['🥇', '🥈', '🥉']
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-1.5">
       {players.map((player, index) => (
         <article
           key={player.id}
-          className={`rounded-2xl p-3 shadow-sm ${
-            player.id === currentPlayerId ? 'bg-stone-950 text-amber-100' : 'bg-white'
+          className={`rounded-lg px-2.5 py-2 transition-all duration-200 ${
+            player.id === currentPlayerId
+              ? 'console-card'
+              : 'note-card hover:-translate-y-0.5'
           }`}
         >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.16em] opacity-70">
-                Hạng {index + 1}
-              </p>
-              <p className="text-lg font-black">{player.name}</p>
-              {player.isAI && (
-                <p className="mt-1 text-xs font-black uppercase tracking-[0.14em] opacity-70">
-                  Người chơi máy
-                </p>
-              )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="mono text-xs font-bold opacity-70">{index < 3 ? medals[index] : `#${index + 1}`}</span>
+              <p className="text-sm font-extrabold">{player.name}</p>
+              {player.isAI && <span className="mono text-[0.62rem] font-bold uppercase opacity-60">🤖</span>}
             </div>
-            <p className="rounded-full bg-amber-200 px-3 py-1 text-sm font-black text-stone-950">
-              {player.coins} xu
+            <p className={`mono rounded-md px-2 py-0.5 text-xs font-bold ${
+              player.id === currentPlayerId
+                ? 'bg-white/12 text-[var(--honey)]'
+                : 'bg-[var(--note-2)] text-[var(--ink)]'
+            }`}>
+              💰 {player.coins}
             </p>
           </div>
-          <div className="mt-3 grid gap-1 text-xs font-semibold">
-            <p>Cược chặng: {formatLegBets(player.legBets, camelById)}</p>
-            <p>
-              Cược chung cuộc: {player.finalWinnerBets.length} thắng / {player.finalLoserBets.length}{' '}
-              về cuối
-            </p>
+          <div className="mono mt-1 grid gap-0.5 text-[0.72rem] font-semibold opacity-75">
+            <p className="truncate">🎫 {formatLegBets(player.legBets, camelById)}</p>
+            <p>🏆 {player.finalWinnerBets.length} · 💀 {player.finalLoserBets.length}</p>
           </div>
         </article>
       ))}
@@ -1096,28 +1103,29 @@ function CurrentPlayerCard({
   isAITurn: boolean
 }) {
   return (
-    <div className="rounded-2xl bg-stone-950 p-4 text-amber-100 shadow-md">
-      <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-300">Đang tới lượt</p>
-      <p className="mt-2 text-3xl font-black">{currentPlayer.name}</p>
-      {currentPlayer.isAI && (
-        <p className="mt-2 rounded-full bg-amber-300 px-3 py-1 text-sm font-black text-stone-950">
-          Người chơi máy
-        </p>
-      )}
-      {isAITurn && (
-        <p className="mt-3 rounded-xl bg-blue-200 px-3 py-2 text-sm font-black text-blue-950">
-          Máy đang suy nghĩ...
-        </p>
-      )}
-      <p className="mt-1 font-bold">{currentPlayer.coins} xu</p>
-      <p className="mt-3 text-sm text-amber-200">
-        Xúc xắc còn: {game.availableDice.length} / Đã tung: {game.rolledDiceThisLeg.length}
-      </p>
-      <div className="mt-4 grid gap-2 text-sm">
-        <p className="font-black uppercase tracking-[0.14em] text-amber-300">Cược bạn thấy</p>
-        <p>Chặng: {formatLegBets(currentPlayer.legBets, camelById)}</p>
-        <p>Thắng: {formatFinalBets(currentPlayer.finalWinnerBets, camelById)}</p>
-        <p>Về cuối: {formatFinalBets(currentPlayer.finalLoserBets, camelById)}</p>
+    <div className="console-card rounded-none border-0 p-3">
+      <div className="relative">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-xl font-extrabold text-[var(--console-ink)]">{currentPlayer.name}</p>
+          <p className="mono text-base font-bold text-[var(--honey)]">💰 {currentPlayer.coins}</p>
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
+          {currentPlayer.isAI && (
+            <span className="mono rounded-md bg-white/10 px-2 py-0.5 text-[0.66rem] font-bold text-[var(--peach)]">🤖 máy</span>
+          )}
+          <span className="mono rounded-md bg-white/8 px-2 py-0.5 text-[0.66rem] font-semibold">🎲 còn {game.availableDice.length}</span>
+          <span className="mono rounded-md bg-white/8 px-2 py-0.5 text-[0.66rem] font-semibold">✅ tung {game.rolledDiceThisLeg.length}</span>
+        </div>
+        {isAITurn && (
+          <p className="shimmer mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-bold text-[#cbbfe0]">
+            🧠 Máy đang suy nghĩ...
+          </p>
+        )}
+        <div className="mono mt-2 grid gap-0.5 border-t border-white/10 pt-2 text-[0.8rem] leading-relaxed">
+          <p>🎫 {formatLegBets(currentPlayer.legBets, camelById)}</p>
+          <p>🏆 {formatFinalBets(currentPlayer.finalWinnerBets, camelById)}</p>
+          <p>💀 {formatFinalBets(currentPlayer.finalLoserBets, camelById)}</p>
+        </div>
       </div>
     </div>
   )
@@ -1226,7 +1234,7 @@ function FinalBetResultsPanel({ title, results }: { title: string; results: Fina
       <div className="grid gap-2 text-sm font-semibold">
         {results.length > 0 ? (
           results.map((result) => (
-            <p key={`${result.type}-${result.order}`} className="rounded-xl bg-[#fff9e8] px-3 py-2">
+            <p key={`${result.type}-${result.order}`} className="rounded-xl bg-[#f4ead6] px-3 py-2">
               #{result.order + 1} {result.playerName}: {result.camelName},{' '}
               {formatCoinChange(result.coinChange)}
             </p>
@@ -1246,7 +1254,7 @@ function ResultList({ results }: { results: LegBetResult[] }) {
       <div className="grid gap-2 text-sm font-semibold">
         {results.length > 0 ? (
           results.map((result, index) => (
-            <p key={`${result.playerId}-${result.camelId}-${index}`} className="rounded-xl bg-[#fff9e8] px-3 py-2">
+            <p key={`${result.playerId}-${result.camelId}-${index}`} className="rounded-xl bg-[#f4ead6] px-3 py-2">
               {result.playerName}: {result.camelName} về hạng {result.rankingPosition},{' '}
               {formatCoinChange(result.coinChange)}
             </p>
@@ -1270,12 +1278,12 @@ function DiceList({
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-stone-700">{title}</p>
-      <div className="flex flex-wrap gap-2">
+      <p className="mono mb-1.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--ink-soft)]">{title}</p>
+      <div className="flex flex-wrap gap-1.5">
         {dice.length > 0 ? (
           dice.map((camelId) => <DiceChip key={camelId} camel={camelById.get(camelId)} />)
         ) : (
-          <span className="rounded-xl bg-[#fff9e8] px-3 py-2 text-sm font-semibold">Không có</span>
+          <span className="note-card px-2.5 py-1 text-sm font-semibold">Không có</span>
         )}
       </div>
     </div>
@@ -1332,8 +1340,8 @@ function DiceChip({ camel }: { camel: Camel | undefined }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-black shadow-sm">
-      <span className={`h-4 w-4 rounded-full border border-stone-900/30 ${camel.colorClass}`} />
+    <span className="note-card inline-flex items-center gap-1.5 px-2 py-1 text-sm font-extrabold">
+      <span className={`h-3.5 w-3.5 rounded-full border border-black/20 ${camel.colorClass}`} />
       {camel.name}
     </span>
   )
@@ -1341,7 +1349,7 @@ function DiceChip({ camel }: { camel: Camel | undefined }) {
 
 function StatusRow({ label, camel, tone }: { label: string; camel: Camel | null; tone: 'emerald' | 'rose' }) {
   return (
-    <div className={`flex items-center justify-between rounded-xl p-3 ${tone === 'emerald' ? 'bg-emerald-100' : 'bg-rose-100'}`}>
+    <div className={`flex items-center justify-between rounded-lg border-l-[3px] px-2.5 py-1.5 ${tone === 'emerald' ? 'border-[var(--leaf)] bg-[#e7efdf]' : 'border-[var(--coral)] bg-[#f6e3dc]'}`}>
       <span>{label}</span>
       {camel ? (
         <span className="flex items-center gap-2 font-black">
@@ -1371,26 +1379,23 @@ function ActionButton({
   onClick?: () => void
 }) {
   const tones = {
-    orange: 'bg-orange-500 text-white shadow-[0_5px_0_#9a3412]',
-    amber: 'bg-amber-200 text-stone-950 shadow-[0_5px_0_#b45309]',
-    blue: 'bg-blue-600 text-white shadow-[0_5px_0_#1d4ed8]',
-    purple: 'bg-purple-600 text-white shadow-[0_5px_0_#6d28d9]',
+    orange: 'bg-[#f6d9b6] text-[#5a3e22] shadow-[0_2px_0_rgba(201,133,42,0.45)]',
+    amber: 'bg-[var(--note)] text-[var(--ink)] shadow-[0_2px_0_rgba(120,92,62,0.18)]',
+    blue: 'bg-[#dfe7d6] text-[#3b4e2f] shadow-[0_2px_0_rgba(79,122,66,0.4)]',
+    purple: 'bg-[#e4ddee] text-[#4c3f63] shadow-[0_2px_0_rgba(111,93,143,0.4)]',
   }
 
   return (
-    <div>
-      <button
-        className={`w-full rounded-xl px-4 py-3 text-left font-black transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-45 ${tones[tone]}`}
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        title={helper}
-        aria-label={ariaLabel}
-      >
-        {label}
-      </button>
-      <p className="mt-1 text-xs font-semibold text-stone-600">{helper}</p>
-    </div>
+    <button
+      className={`btn-tonal w-full rounded-lg px-3 py-2 text-left text-sm ${tones[tone]}`}
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      title={helper}
+      aria-label={ariaLabel}
+    >
+      {label}
+    </button>
   )
 }
 
@@ -1404,15 +1409,12 @@ function LogFilters({
   const filters: Array<GameLogCategory | 'all'> = ['all', 'movement', 'bets', 'scoring', 'system']
 
   return (
-    <div className="mb-3 flex flex-wrap gap-2" aria-label="Bộ lọc nhật ký ván chơi">
+    <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Bộ lọc nhật ký ván chơi">
       {filters.map((filter) => (
         <button
           key={filter}
-          className={`rounded-full px-3 py-1.5 text-xs font-black capitalize transition ${
-            activeFilter === filter
-              ? 'bg-stone-950 text-amber-100'
-              : 'bg-[#fff9e8] text-stone-700 hover:bg-amber-100'
-          }`}
+          className="tab-chip capitalize"
+          data-active={activeFilter === filter}
           type="button"
           onClick={() => onChange(filter)}
           aria-pressed={activeFilter === filter}
@@ -1424,14 +1426,61 @@ function LogFilters({
   )
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function clampWidth(value: number): number {
+  return Math.min(460, Math.max(200, value))
+}
+
+function ColumnResizer({ onResize }: { onResize: (deltaX: number) => void }) {
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    event.preventDefault()
+    let lastX = event.clientX
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      onResize(moveEvent.clientX - lastX)
+      lastX = moveEvent.clientX
+    }
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
+
   return (
-    <section className="rounded-2xl border border-amber-900/10 bg-[#fff4d7] p-4 shadow-[0_14px_36px_rgba(77,45,18,0.18)]">
-      <h2 className="mb-3 flex items-center gap-2 text-xl font-black">
-        <span className="h-4 w-1.5 rounded-full bg-orange-500" aria-hidden="true" />
-        {title}
+    <div
+      className="group hidden cursor-col-resize items-stretch justify-center bg-[var(--line)] transition-colors hover:bg-[var(--honey)] lg:flex"
+      onPointerDown={handlePointerDown}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Kéo để đổi kích thước cột"
+    />
+  )
+}
+
+function Panel({
+  title,
+  icon,
+  children,
+  bodyClass = '',
+}: {
+  title: string
+  icon?: string
+  children: ReactNode
+  bodyClass?: string
+}) {
+  return (
+    <section className="border-b border-[var(--line)] px-3 py-2.5">
+      <h2 className="mb-1.5 flex items-center gap-1.5">
+        {icon && <span className="text-xs opacity-70" aria-hidden="true">{icon}</span>}
+        <span className="mono text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--ink-faint)]">{title}</span>
       </h2>
-      {children}
+      <div className={bodyClass}>{children}</div>
     </section>
   )
 }
@@ -1503,6 +1552,17 @@ function formatLogCategory(category: GameLogCategory): string {
   }
 
   return labels[category]
+}
+
+function getLogCategoryIcon(category: GameLogCategory): string {
+  const icons: Record<GameLogCategory, string> = {
+    movement: '🐪',
+    bets: '🎫',
+    scoring: '💰',
+    system: '⚙️',
+  }
+
+  return icons[category]
 }
 
 function formatLogTime(timestamp: number): string {
