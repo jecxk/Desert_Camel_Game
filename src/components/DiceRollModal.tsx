@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Dice3D } from './Dice3D'
 import type { Camel, CamelId, DiceRoll } from '../types/game'
 
 const ROLL_DURATION_MS = 3000
@@ -184,29 +185,10 @@ export function DiceRollModal({
               <span className="text-sm font-black uppercase tracking-[0.16em] text-stone-600">
                 Di chuyển
               </span>
-              <div className="relative" style={{ perspective: '400px' }}>
-                <span
-                  className="mono grid h-24 w-24 place-items-center rounded-2xl border-[3px] bg-[var(--note)] text-5xl font-bold text-[var(--ink)] sm:h-28 sm:w-28 sm:text-6xl"
-                  style={{
-                    borderColor: `${camelHex}40`,
-                    boxShadow: `inset 0 4px 8px rgba(0,0,0,0.08), 0 6px 0 ${camelHex}30, 0 10px 20px rgba(0,0,0,0.08)`,
-                    transform: 'rotateX(4deg) rotateY(-2deg)',
-                    transition: 'transform 200ms ease',
-                  }}
-                >
-                  <span className="flex flex-col items-center gap-0.5">
-                    <span
-                      style={{
-                        transition: 'transform 120ms ease',
-                        transform: isRolling ? 'scale(1.1)' : 'scale(1)',
-                      }}
-                    >
-                      {displayedRoll.value}
-                    </span>
-                    <span className="text-lg leading-none opacity-60">
-                      {DICE_DOTS[displayedRoll.value] ?? ''}
-                    </span>
-                  </span>
+              <div className="relative grid justify-items-center">
+                <Dice3D value={finalResult.value} isRolling={isRolling} accent={camelHex} />
+                <span className="mono -mt-2 text-2xl font-bold text-[var(--ink)]">
+                  {isRolling ? DICE_DOTS[displayedRoll.value] ?? '' : finalResult.value}
                 </span>
               </div>
               <span className="text-sm font-black uppercase tracking-[0.16em] text-stone-600">

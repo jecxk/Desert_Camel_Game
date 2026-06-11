@@ -70,6 +70,8 @@ export function GameScreen({
   const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
   const [leftWidth, setLeftWidth] = useState(270)
   const [rightWidth, setRightWidth] = useState(320)
+  // Non-null while the player is picking a trap tile directly on the 3D board
+  const [pendingTrapEffect, setPendingTrapEffect] = useState<BoardTrap['effect'] | null>(null)
 
   return (
     <main className="game-screen flex h-screen flex-col overflow-hidden text-[var(--ink)]">
@@ -224,7 +226,7 @@ export function GameScreen({
             </section>
           )}
 
-          <Panel title="Đường đua" icon="🏜️" bodyClass="-mx-3 -mb-2.5">
+          <Panel title="Đường đua" icon="🏜️" bodyClass="relative -mx-3 -mb-2.5">
             <ErrorBoundary
               fallback={
                 <BoardFallback
@@ -242,7 +244,29 @@ export function GameScreen({
                 leadingCamelId={leadingCamel?.id}
                 lastCamelId={lastCamel?.id}
                 movingCamelId={lastDiceRoll?.camelId}
+                pendingTrapEffect={pendingTrapEffect}
+                validTrapSpaces={validTrapSpaces}
+                onPickTrapSpace={(spaceIndex) => {
+                  if (pendingTrapEffect !== null) {
+                    onPlaceTrap(spaceIndex, pendingTrapEffect)
+                    setPendingTrapEffect(null)
+                  }
+                }}
               />
+              {pendingTrapEffect !== null && (
+                <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center">
+                  <p className="pointer-events-auto flex items-center gap-2 rounded-xl bg-stone-950/85 px-4 py-2 text-sm font-black text-amber-100 shadow-lg">
+                    🌵 Nhấn vào một ô sáng trên sân để đặt bẫy {formatTrapEffect(pendingTrapEffect)}
+                    <button
+                      type="button"
+                      className="rounded-lg bg-white/15 px-2 py-0.5 text-xs font-bold hover:bg-white/25"
+                      onClick={() => setPendingTrapEffect(null)}
+                    >
+                      Hủy
+                    </button>
+                  </p>
+                </div>
+              )}
             </ErrorBoundary>
           </Panel>
 
@@ -377,9 +401,21 @@ export function GameScreen({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="btn-tonal rounded-xl px-4 py-3 text-sm font-black text-white"
+            style={{ background: 'var(--leaf)', border: 'none' }}
+            disabled={validTrapSpaces.length === 0}
+            onClick={() => {
+              setPendingTrapEffect(trapEffect)
+              setShowTrapModal(false)
+            }}
+          >
+            🏜️ Chọn ô trực tiếp trên sân 3D
+          </button>
           <div>
             <p className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-stone-700">
-              Chọn ô trống
+              Hoặc chọn ô theo số
             </p>
             <div className="grid grid-cols-6 gap-2">
               {validTrapSpaces.map((spaceIndex) => (
@@ -558,16 +594,32 @@ function RaceBoard({
   leadingCamelId,
   lastCamelId,
   movingCamelId,
+  pendingTrapEffect = null,
+  validTrapSpaces = [],
+  onPickTrapSpace,
 }: {
   game: GameState
   camelById: Map<Camel['id'], Camel>
   leadingCamelId?: Camel['id']
   lastCamelId?: Camel['id']
   movingCamelId?: Camel['id']
+  pendingTrapEffect?: BoardTrap['effect'] | null
+  validTrapSpaces?: number[]
+  onPickTrapSpace?: (spaceIndex: number) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const applyStateRef = useRef<((g: GameState) => void) | null>(null)
   const gameRef = useRef(game)
+  // Imperative scene reads trap-picking state through this ref every frame
+  const trapPickRef = useRef<{ active: boolean; valid: Set<number>; onPick?: (i: number) => void }>({
+    active: false,
+    valid: new Set(),
+  })
+  trapPickRef.current = {
+    active: pendingTrapEffect !== null,
+    valid: new Set(validTrapSpaces),
+    onPick: onPickTrapSpace,
+  }
 
   useEffect(() => {
     const container = containerRef.current
@@ -719,8 +771,20 @@ function RaceBoard({
       scene.add(group)
     }
 
+    // Floating 3D markers for the leading and last camel
+    const crownSprite = makeTextSprite('👑')
+    crownSprite.visible = false
+    scene.add(crownSprite)
+    const lastSprite = makeTextSprite('🐌')
+    lastSprite.visible = false
+    scene.add(lastSprite)
+
     applyStateRef.current = (state: GameState) => {
       const count = state.board.length
+      const leading = getLeadingCamel(state)
+      const last = getLastCamel(state)
+      crownSprite.visible = false
+      lastSprite.visible = false
       for (const space of state.board) {
         const angle = spaceAngle(space.index, count)
         const x = Math.cos(angle) * TRACK_RADIUS
@@ -743,6 +807,14 @@ function RaceBoard({
             // Donkeys race the opposite direction, so they face backwards
             const isDonkey = camelId === 'donkey-black' || camelId === 'donkey-white'
             group.userData.targetRotY = -angle - Math.PI / 2 + (isDonkey ? Math.PI : 0)
+            if (leading && camelId === leading.id) {
+              crownSprite.visible = true
+              crownSprite.position.set(x, 0.09 + (stackIndex + 1) * CAMEL_STACK_HEIGHT + 0.9, z)
+            }
+            if (last && camelId === last.id) {
+              lastSprite.visible = true
+              lastSprite.position.set(x, 0.09 + (stackIndex + 1) * CAMEL_STACK_HEIGHT + 0.9, z)
+            }
           }
         })
       }
@@ -767,10 +839,44 @@ function RaceBoard({
     }
     renderer.domElement.addEventListener('pointermove', onPointerMove)
 
+    const onClick = (event: MouseEvent) => {
+      const pick = trapPickRef.current
+      if (!pick.active || !pick.onPick) {
+        return
+      }
+      const bounds = renderer.domElement.getBoundingClientRect()
+      pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
+      pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+      raycaster.setFromCamera(pointer, camera)
+      const hits = raycaster.intersectObjects(tiles, false)
+      if (hits.length > 0) {
+        const index = tiles.indexOf(hits[0].object as THREE.Mesh)
+        if (pick.valid.has(index)) {
+          pick.onPick(index)
+        }
+      }
+    }
+    renderer.domElement.addEventListener('click', onClick)
+
     let frameId = 0
+    let pulse = 0
     const animate = () => {
       frameId = requestAnimationFrame(animate)
       controls.update()
+      pulse += 0.06
+
+      // Pulse valid tiles gold while the player is picking a trap spot
+      const pick = trapPickRef.current
+      tiles.forEach((tile, index) => {
+        const material = tile.material as THREE.MeshStandardMaterial
+        if (pick.active && pick.valid.has(index)) {
+          material.emissive.setHex(0xc9852a)
+          material.emissiveIntensity = 0.35 + Math.sin(pulse) * 0.25
+        } else if (material.emissiveIntensity !== 0) {
+          material.emissive.setHex(0x000000)
+          material.emissiveIntensity = 0
+        }
+      })
 
       for (const group of camelGroups.values()) {
         group.position.lerp(group.userData.target, 0.08)
@@ -823,6 +929,7 @@ function RaceBoard({
       cancelAnimationFrame(frameId)
       resizeObserver.disconnect()
       renderer.domElement.removeEventListener('pointermove', onPointerMove)
+      renderer.domElement.removeEventListener('click', onClick)
       controls.dispose()
       applyStateRef.current = null
       scene.traverse((object) => {
