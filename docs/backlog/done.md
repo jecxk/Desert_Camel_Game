@@ -2,6 +2,11 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Removed dead `finalBetConfirmation` state in `GameScreen.tsx` — the confirmation
+  was set and then the modal closed immediately, so it was never rendered. Removed
+  the unused state and the now-unused `formatFinalBetType` helper.
+- Added `aria-modal` and `aria-labelledby` to the `Modal` component — all modals
+  (final bet, leg summary, rules) now announce themselves correctly to screen readers.
 - Added `id` prop to `Panel` component and wired leg-bet action button to scroll
   smoothly into the BettingMarket panel — improves UX when the board is tall.
 - Added 2 new unit tests: donkey carrying a whole stack (3 camels), and mixed
