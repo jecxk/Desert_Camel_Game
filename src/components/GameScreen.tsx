@@ -11,8 +11,10 @@ import type {
   LegBetResult,
   RacingCamelId,
 } from '../types/game'
-import { useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 interface GameScreenProps {
   game: GameState
@@ -354,6 +356,100 @@ function RulesSummaryCard() {
   )
 }
 
+const TRACK_RADIUS = 10
+const CAMEL_STACK_HEIGHT = 1.05
+const CAMEL_3D_COLORS: Record<string, number> = {
+  red: 0xef4444,
+  blue: 0x3b82f6,
+  green: 0x22c55e,
+  yellow: 0xfacc15,
+  purple: 0xa855f7,
+  'donkey-black': 0x292524,
+  'donkey-white': 0xf5f5f4,
+}
+
+function spaceAngle(index: number, spaceCount: number): number {
+  return ((-90 + (index / spaceCount) * 360) * Math.PI) / 180
+}
+
+function makeTextSprite(text: string, color = '#3f2a14'): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.font = '900 72px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = color
+  ctx.fillText(text, 64, 64)
+  const texture = new THREE.CanvasTexture(canvas)
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }))
+  sprite.scale.set(1.4, 1.4, 1)
+  return sprite
+}
+
+function buildCamel3D(camel: Camel): THREE.Group {
+  const group = new THREE.Group()
+  const color = CAMEL_3D_COLORS[camel.id] ?? 0xc2842f
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+
+  const addBox = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    group.add(mesh)
+    return mesh
+  }
+
+  addBox(1.2, 0.55, 0.55, 0, 0.65, 0) // body
+  if (camel.kind === 'donkey') {
+    addBox(0.12, 0.45, 0.12, 0.62, 1.35, -0.12) // ears
+    addBox(0.12, 0.45, 0.12, 0.62, 1.35, 0.12)
+  } else {
+    addBox(0.5, 0.35, 0.45, -0.05, 1.05, 0) // hump
+  }
+  addBox(0.25, 0.6, 0.25, 0.5, 1.05, 0) // neck
+  addBox(0.42, 0.26, 0.3, 0.62, 1.35, 0) // head
+  for (const [lx, lz] of [[-0.42, -0.18], [-0.42, 0.18], [0.42, -0.18], [0.42, 0.18]]) {
+    addBox(0.16, 0.45, 0.16, lx, 0.22, lz) // legs
+  }
+  group.userData.baseScale = 1
+  return group
+}
+
+function addPalmTree(scene: THREE.Scene, x: number, z: number) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.2, 2.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 }),
+  )
+  trunk.position.set(x, 1.1, z)
+  trunk.castShadow = true
+  scene.add(trunk)
+  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.8 })
+  for (let i = 0; i < 5; i += 1) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.35), leafMaterial)
+    const angle = (i / 5) * Math.PI * 2
+    leaf.position.set(x + Math.cos(angle) * 0.6, 2.25, z + Math.sin(angle) * 0.6)
+    leaf.rotation.y = -angle
+    leaf.rotation.z = 0.35
+    leaf.castShadow = true
+    scene.add(leaf)
+  }
+}
+
+function addCactus(scene: THREE.Scene, x: number, z: number) {
+  const material = new THREE.MeshStandardMaterial({ color: 0x3a7d44, roughness: 0.8 })
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.6, 10), material)
+  body.position.set(x, 0.8, z)
+  body.castShadow = true
+  scene.add(body)
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 8), material)
+  arm.position.set(x + 0.35, 1.0, z)
+  arm.rotation.z = Math.PI / 4
+  arm.castShadow = true
+  scene.add(arm)
+}
+
 function RaceBoard({
   game,
   camelById,
@@ -367,94 +463,259 @@ function RaceBoard({
   lastCamelId?: Camel['id']
   movingCamelId?: Camel['id']
 }) {
-  const spaceCount = game.board.length
+  const containerRef = useRef<HTMLDivElement>(null)
+  const applyStateRef = useRef<((g: GameState) => void) | null>(null)
+  const gameRef = useRef(game)
+  gameRef.current = game
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) {
+      return
+    }
+
+    const spaceCount = gameRef.current.board.length
+    const finishLine = gameRef.current.finishLine
+
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0xfde7b8)
+    scene.fog = new THREE.Fog(0xfde7b8, 40, 80)
+
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200)
+    camera.position.set(0, 15, 19)
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setSize(container.clientWidth, container.clientHeight)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    container.appendChild(renderer.domElement)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.maxPolarAngle = Math.PI / 2.15
+    controls.minDistance = 6
+    controls.maxDistance = 45
+    controls.target.set(0, 0, 0)
+
+    scene.add(new THREE.AmbientLight(0xfff4d7, 0.85))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6)
+    sun.position.set(18, 26, 12)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.camera.left = -25
+    sun.shadow.camera.right = 25
+    sun.shadow.camera.top = 25
+    sun.shadow.camera.bottom = -25
+    scene.add(sun)
+
+    // Sand ground
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(35, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe8c57a, roughness: 1 }),
+    )
+    ground.rotation.x = -Math.PI / 2
+    ground.receiveShadow = true
+    scene.add(ground)
+
+    // Track ring base
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(TRACK_RADIUS - 1.6, TRACK_RADIUS + 1.6, 64),
+      new THREE.MeshStandardMaterial({ color: 0xd9a85c, roughness: 0.95 }),
+    )
+    ring.rotation.x = -Math.PI / 2
+    ring.position.y = 0.02
+    ring.receiveShadow = true
+    scene.add(ring)
+
+    // Track space tiles + number labels
+    const tiles: THREE.Mesh[] = []
+    for (let i = 0; i < spaceCount; i += 1) {
+      const angle = spaceAngle(i, spaceCount)
+      const x = Math.cos(angle) * TRACK_RADIUS
+      const z = Math.sin(angle) * TRACK_RADIUS
+      const isFinish = i === finishLine
+      const tileMaterial = new THREE.MeshStandardMaterial({
+        color: isFinish ? 0x16a34a : i % 2 === 0 ? 0xf3d9a4 : 0xeac484,
+        roughness: 0.85,
+      })
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.4), tileMaterial)
+      tile.position.set(x, 0.09, z)
+      tile.rotation.y = -angle
+      tile.receiveShadow = true
+      tile.userData.baseColor = tileMaterial.color.getHex()
+      tiles.push(tile)
+      scene.add(tile)
+
+      const label = makeTextSprite(String(i), isFinish ? '#14532d' : '#3f2a14')
+      label.position.set(x * 1.18, 0.7, z * 1.18)
+      scene.add(label)
+      if (i === 0 || isFinish) {
+        const flag = makeTextSprite(i === 0 ? '🏁' : '🏆')
+        flag.position.set(x * 1.18, 1.7, z * 1.18)
+        scene.add(flag)
+      }
+    }
+
+    // Center pyramid
+    const pyramid = new THREE.Mesh(
+      new THREE.ConeGeometry(3.4, 4.2, 4),
+      new THREE.MeshStandardMaterial({ color: 0xd6a24e, roughness: 0.7, flatShading: true }),
+    )
+    pyramid.position.y = 2.1
+    pyramid.rotation.y = Math.PI / 4
+    pyramid.castShadow = true
+    scene.add(pyramid)
+
+    // Oasis
+    const oasis = new THREE.Mesh(
+      new THREE.CircleGeometry(1.6, 40),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.2 }),
+    )
+    oasis.rotation.x = -Math.PI / 2
+    oasis.position.set(4.6, 0.03, 2.6)
+    scene.add(oasis)
+
+    addPalmTree(scene, 5.8, 1.2)
+    addPalmTree(scene, 3.6, 4.2)
+    addPalmTree(scene, -14.5, -13)
+    addCactus(scene, -4.6, 3.4)
+    addCactus(scene, 14, 13.5)
+    addCactus(scene, -15, 12)
+
+    // Camel meshes — one persistent group per camel, lerped toward targets
+    const camelGroups = new Map<Camel['id'], THREE.Group>()
+    for (const camel of gameRef.current.camels) {
+      const group = buildCamel3D(camel)
+      group.userData.target = new THREE.Vector3(0, 0, 0)
+      group.userData.targetRotY = 0
+      camelGroups.set(camel.id, group)
+      scene.add(group)
+    }
+
+    applyStateRef.current = (state: GameState) => {
+      const count = state.board.length
+      for (const space of state.board) {
+        const angle = spaceAngle(space.index, count)
+        const x = Math.cos(angle) * TRACK_RADIUS
+        const z = Math.sin(angle) * TRACK_RADIUS
+        space.camels.forEach((camelId, stackIndex) => {
+          const group = camelGroups.get(camelId)
+          if (group) {
+            group.userData.target.set(x, 0.09 + stackIndex * CAMEL_STACK_HEIGHT, z)
+            // Donkeys race the opposite direction, so they face backwards
+            const isDonkey = camelId === 'donkey-black' || camelId === 'donkey-white'
+            group.userData.targetRotY = -angle - Math.PI / 2 + (isDonkey ? Math.PI : 0)
+          }
+        })
+      }
+    }
+    applyStateRef.current(gameRef.current)
+    // Snap to initial positions so camels don't fly in from origin on mount
+    for (const group of camelGroups.values()) {
+      group.position.copy(group.userData.target)
+      group.rotation.y = group.userData.targetRotY
+    }
+
+    // Hover highlighting
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+    let hoveredTile: THREE.Mesh | null = null
+    let hoveredCamel: THREE.Group | null = null
+
+    const onPointerMove = (event: PointerEvent) => {
+      const bounds = renderer.domElement.getBoundingClientRect()
+      pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1
+      pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+    }
+    renderer.domElement.addEventListener('pointermove', onPointerMove)
+
+    let frameId = 0
+    const animate = () => {
+      frameId = requestAnimationFrame(animate)
+      controls.update()
+
+      for (const group of camelGroups.values()) {
+        group.position.lerp(group.userData.target, 0.08)
+        let delta = group.userData.targetRotY - group.rotation.y
+        delta = Math.atan2(Math.sin(delta), Math.cos(delta))
+        group.rotation.y += delta * 0.08
+      }
+
+      raycaster.setFromCamera(pointer, camera)
+      const camelHits = raycaster.intersectObjects([...camelGroups.values()], true)
+      const nextCamel = camelHits.length > 0
+        ? ([...camelGroups.values()].find((g) => camelHits[0].object.parent === g) ?? null)
+        : null
+      if (hoveredCamel !== nextCamel) {
+        hoveredCamel?.scale.setScalar(1)
+        hoveredCamel = nextCamel
+        hoveredCamel?.scale.setScalar(1.12)
+      }
+
+      const tileHits = raycaster.intersectObjects(tiles, false)
+      const nextTile = tileHits.length > 0 ? (tileHits[0].object as THREE.Mesh) : null
+      if (hoveredTile !== nextTile) {
+        if (hoveredTile) {
+          ;(hoveredTile.material as THREE.MeshStandardMaterial).color.setHex(hoveredTile.userData.baseColor)
+        }
+        hoveredTile = nextTile
+        if (hoveredTile) {
+          ;(hoveredTile.material as THREE.MeshStandardMaterial).color.setHex(0xffe08a)
+        }
+      }
+
+      renderer.render(scene, camera)
+    }
+    animate()
+
+    const handleResize = () => {
+      const width = container.clientWidth
+      const height = container.clientHeight
+      if (width === 0 || height === 0) {
+        return
+      }
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      renderer.setSize(width, height)
+    }
+    const resizeObserver = new ResizeObserver(handleResize)
+    resizeObserver.observe(container)
+
+    return () => {
+      cancelAnimationFrame(frameId)
+      resizeObserver.disconnect()
+      renderer.domElement.removeEventListener('pointermove', onPointerMove)
+      controls.dispose()
+      applyStateRef.current = null
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
+          object.geometry?.dispose()
+          const materials = Array.isArray(object.material) ? object.material : [object.material]
+          for (const material of materials) {
+            if (material instanceof THREE.SpriteMaterial) {
+              material.map?.dispose()
+            }
+            material.dispose()
+          }
+        }
+      })
+      renderer.dispose()
+      container.removeChild(renderer.domElement)
+    }
+  }, [])
+
+  useEffect(() => {
+    applyStateRef.current?.(game)
+  }, [game])
 
   return (
-    <div className="race-board-shell">
-      <div className="race-board" aria-label="Đường đua vòng tròn">
-        <div className="race-track-ring" aria-hidden="true" />
-
-        <div className="race-board-center" aria-hidden="true">
-          <div className="center-sun" />
-          <img className="center-pyramid center-pyramid-back" src="/pyramid.png" alt="" />
-          <img className="center-pyramid center-pyramid-front" src="/pyramid.png" alt="" />
-          <img className="center-oasis" src="/oasis.png" alt="" />
-          <img className="center-palm" src="/coconut.png" alt="" />
-          <img className="center-cactus" src="/cactus.png" alt="" />
-          <div className="center-banner">
-            <span>CAMEL UP</span>
-            <small>DESERT CUP</small>
-          </div>
-        </div>
-
-        {game.board.map((space) => {
-          const camels = space.camels
-            .map((camelId) => camelById.get(camelId))
-            .filter((camel): camel is Camel => Boolean(camel))
-          const containsLeader = camels.some((camel) => camel.id === leadingCamelId)
-          const containsLast = camels.some((camel) => camel.id === lastCamelId)
-          const visualGroups = getCamelVisualGroups(camels)
-          const angle = -90 + (space.index / spaceCount) * 360
-          const positionStyle = {
-            '--space-x': `${50 + Math.cos((angle * Math.PI) / 180) * 43}%`,
-            '--space-y': `${50 + Math.sin((angle * Math.PI) / 180) * 43}%`,
-          } as CSSProperties
-
-          return (
-            <div
-              key={space.index}
-              style={positionStyle}
-              className={`race-space ${
-                space.index === game.finishLine
-                  ? 'race-space-finish'
-                  : containsLeader
-                    ? 'race-space-leader'
-                    : containsLast
-                      ? 'race-space-last'
-                      : ''
-              }`}
-            >
-              <div className="race-space-label">
-                <span>{space.index}</span>
-                {space.index === 0 && <small>START</small>}
-                {space.index === game.finishLine && (
-                  <small>FINISH</small>
-                )}
-              </div>
-              <div className={`race-camel-groups race-camel-groups-${visualGroups.length}`}>
-                {visualGroups.map((group, groupIndex) => {
-                  const formationPosition = getFormationPosition(visualGroups.length, groupIndex)
-                  const isRealStack = group.length > 1 && group[0].stackId !== null
-
-                  return (
-                    <div
-                      key={group[0].stackId ?? group[0].id}
-                      className={`race-camel-group ${isRealStack ? 'race-camel-group-stacked' : ''}`}
-                      style={{
-                        '--group-x': `${formationPosition.x}%`,
-                        '--group-y': `${formationPosition.y}%`,
-                      } as CSSProperties}
-                    >
-                      {group.map((camel, stackIndex) => (
-                        <CamelToken
-                          key={camel.id}
-                          camel={camel}
-                          isLeader={camel.id === leadingCamelId}
-                          isLast={camel.id === lastCamelId}
-                          isMoving={camel.id === movingCamelId}
-                          size="track"
-                          stackIndex={isRealStack ? stackIndex : 0}
-                        />
-                      ))}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
+    <div
+      ref={containerRef}
+      className="h-[420px] w-full overflow-hidden rounded-2xl shadow-inner sm:h-[520px]"
+      aria-label="Đường đua vòng tròn 3D"
+      title={`Dẫn đầu: ${camelById.get(leadingCamelId ?? '' as Camel['id'])?.name ?? '—'} / Cuối: ${camelById.get(lastCamelId ?? '' as Camel['id'])?.name ?? '—'}${movingCamelId ? ` / Vừa đi: ${camelById.get(movingCamelId)?.name ?? ''}` : ''}`}
+    />
   )
 }
 
@@ -875,56 +1136,7 @@ function CamelToken({
   )
 }
 
-function getCamelVisualGroups(camels: Camel[]): Camel[][] {
-  const groups = new Map<string, Camel[]>()
 
-  camels.forEach((camel) => {
-    const groupKey = camel.stackId ?? `independent-${camel.id}`
-    const group = groups.get(groupKey) ?? []
-
-    group.push(camel)
-    groups.set(groupKey, group)
-  })
-
-  return [...groups.values()].map((group) =>
-    [...group].sort((left, right) => left.stackIndex - right.stackIndex),
-  )
-}
-
-function getFormationPosition(count: number, index: number): { x: number; y: number } {
-  const formations: Record<number, Array<{ x: number; y: number }>> = {
-    1: [{ x: 50, y: 62 }],
-    2: [{ x: 30, y: 62 }, { x: 70, y: 62 }],
-    3: [{ x: 50, y: 40 }, { x: 27, y: 72 }, { x: 73, y: 72 }],
-    4: [{ x: 28, y: 43 }, { x: 72, y: 43 }, { x: 28, y: 76 }, { x: 72, y: 76 }],
-    5: [
-      { x: 50, y: 34 },
-      { x: 24, y: 57 },
-      { x: 76, y: 57 },
-      { x: 34, y: 80 },
-      { x: 66, y: 80 },
-    ],
-    6: [
-      { x: 28, y: 32 },
-      { x: 72, y: 32 },
-      { x: 20, y: 61 },
-      { x: 80, y: 61 },
-      { x: 34, y: 83 },
-      { x: 66, y: 83 },
-    ],
-    7: [
-      { x: 50, y: 27 },
-      { x: 23, y: 42 },
-      { x: 77, y: 42 },
-      { x: 17, y: 70 },
-      { x: 83, y: 70 },
-      { x: 37, y: 84 },
-      { x: 63, y: 84 },
-    ],
-  }
-
-  return formations[Math.min(count, 7)]?.[index] ?? { x: 50, y: 62 }
-}
 
 function DiceChip({ camel }: { camel: Camel | undefined }) {
   if (!camel) {
