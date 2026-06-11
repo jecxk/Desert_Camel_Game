@@ -1,4 +1,6 @@
 import { getCurrentPlayer, getLastCamel, getLeadingCamel, isRacingCamel } from '../game/createInitialGame'
+import { formatTrapEffect, getValidTrapSpaces } from '../game/traps'
+import type { BoardTrap } from '../types/game'
 import { HowToPlayGuide } from './HowToPlayGuide'
 import { Modal } from './Modal'
 import type {
@@ -24,6 +26,7 @@ interface GameScreenProps {
   onScoreLeg: () => void
   onTakeLegBet: (camelId: RacingCamelId) => void
   onPlaceFinalBet: (camelId: RacingCamelId, type: FinalBetType) => void
+  onPlaceTrap: (spaceIndex: number, effect: BoardTrap['effect']) => void
   canUndo: boolean
   isAITurn: boolean
   isDiceRolling: boolean
@@ -39,6 +42,7 @@ export function GameScreen({
   onScoreLeg,
   onTakeLegBet,
   onPlaceFinalBet,
+  onPlaceTrap,
   canUndo,
   isAITurn,
   isDiceRolling,
@@ -50,6 +54,8 @@ export function GameScreen({
   const [showFinalSummary, setShowFinalSummary] = useState(false)
   const [showHowToPlay, setShowHowToPlay] = useState(false)
   const [finalBetConfirmation, setFinalBetConfirmation] = useState<string | null>(null)
+  const [showTrapModal, setShowTrapModal] = useState(false)
+  const [trapEffect, setTrapEffect] = useState<BoardTrap['effect']>(1)
   const [logFilter, setLogFilter] = useState<GameLogCategory | 'all'>('all')
   const currentPlayer = getCurrentPlayer(game)
   const leadingCamel = getLeadingCamel(game)
@@ -60,6 +66,7 @@ export function GameScreen({
     .filter((entry) => logFilter === 'all' || entry.category === logFilter)
     .reverse()
   const canAct = game.gamePhase === 'playing' && !isAITurn && !isDiceRolling
+  const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
 
   return (
     <main className="game-screen min-h-screen overflow-x-hidden text-stone-950">
@@ -141,6 +148,18 @@ export function GameScreen({
                 tone="purple"
                 onClick={() => setFinalBetModalType('loser')}
                 ariaLabel="Mở cửa sổ cược về cuối chung cuộc"
+              />
+              <ActionButton
+                label="Đặt bẫy sa mạc"
+                helper={
+                  canAct
+                    ? 'Đặt bẫy ốc đảo (+1) hoặc ảo ảnh (-1) lên một ô trống.'
+                    : getDisabledReason(game.gamePhase, isAITurn)
+                }
+                disabled={!canAct || validTrapSpaces.length === 0}
+                tone="amber"
+                onClick={() => setShowTrapModal(true)}
+                ariaLabel="Mở cửa sổ đặt bẫy sa mạc"
               />
               <button
                 className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-[0_5px_0_#14532d] transition hover:bg-emerald-500 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-45"
@@ -296,6 +315,60 @@ export function GameScreen({
               {finalBetConfirmation}
             </p>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        title="Đặt bẫy sa mạc"
+        eyebrow={currentPlayer.name}
+        isOpen={showTrapModal}
+        onClose={() => setShowTrapModal(false)}
+      >
+        <div className="grid gap-4">
+          <p className="rounded-xl bg-amber-100 p-3 text-sm font-semibold text-stone-700">
+            Lạc đà dừng trên ô có bẫy sẽ tiến thêm (+1) hoặc lùi lại (-1), và chủ bẫy nhận 1 xu.
+            Mỗi người chỉ có một bẫy: đặt lần nữa sẽ di chuyển bẫy cũ. Bẫy bị gỡ khi chặng kết thúc.
+          </p>
+          <div className="flex gap-2">
+            {([1, -1] as const).map((effect) => (
+              <button
+                key={effect}
+                type="button"
+                className={`flex-1 rounded-xl px-4 py-3 font-black capitalize transition ${
+                  trapEffect === effect ? 'bg-stone-950 text-amber-100' : 'bg-white shadow-md hover:bg-amber-50'
+                }`}
+                onClick={() => setTrapEffect(effect)}
+                aria-pressed={trapEffect === effect}
+              >
+                {formatTrapEffect(effect)}
+              </button>
+            ))}
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-stone-700">
+              Chọn ô trống
+            </p>
+            <div className="grid grid-cols-6 gap-2">
+              {validTrapSpaces.map((spaceIndex) => (
+                <button
+                  key={spaceIndex}
+                  type="button"
+                  className="rounded-xl bg-white px-2 py-3 text-center font-black shadow-md transition hover:-translate-y-0.5 hover:bg-amber-50"
+                  onClick={() => {
+                    onPlaceTrap(spaceIndex, trapEffect)
+                    setShowTrapModal(false)
+                  }}
+                >
+                  {spaceIndex}
+                </button>
+              ))}
+              {validTrapSpaces.length === 0 && (
+                <p className="col-span-6 rounded-xl bg-[#fff9e8] p-3 text-sm font-semibold">
+                  Không còn ô hợp lệ để đặt bẫy.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </Modal>
 
@@ -530,6 +603,12 @@ function RaceBoard({
 
     // Track space tiles + number labels
     const tiles: THREE.Mesh[] = []
+    const trapMarkers: Array<{
+      group: THREE.Group
+      disc: THREE.Mesh
+      plus: THREE.Sprite
+      minus: THREE.Sprite
+    }> = []
     for (let i = 0; i < spaceCount; i += 1) {
       const angle = spaceAngle(i, spaceCount)
       const x = Math.cos(angle) * TRACK_RADIUS
@@ -555,6 +634,25 @@ function RaceBoard({
         flag.position.set(x * 1.18, 1.7, z * 1.18)
         scene.add(flag)
       }
+
+      // Hidden trap marker, toggled from game state
+      const markerGroup = new THREE.Group()
+      markerGroup.position.set(x, 0.18, z)
+      markerGroup.visible = false
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.8, 0.8, 0.12, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
+      )
+      disc.castShadow = true
+      markerGroup.add(disc)
+      const plus = makeTextSprite('+1', '#14532d')
+      plus.position.y = 0.9
+      markerGroup.add(plus)
+      const minus = makeTextSprite('-1', '#7f1d1d')
+      minus.position.y = 0.9
+      markerGroup.add(minus)
+      scene.add(markerGroup)
+      trapMarkers.push({ group: markerGroup, disc, plus, minus })
     }
 
     // Center pyramid
@@ -599,6 +697,17 @@ function RaceBoard({
         const angle = spaceAngle(space.index, count)
         const x = Math.cos(angle) * TRACK_RADIUS
         const z = Math.sin(angle) * TRACK_RADIUS
+        const marker = trapMarkers[space.index]
+        if (marker) {
+          marker.group.visible = Boolean(space.trap)
+          if (space.trap) {
+            ;(marker.disc.material as THREE.MeshStandardMaterial).color.setHex(
+              space.trap.effect === 1 ? 0x4ade80 : 0xf87171,
+            )
+            marker.plus.visible = space.trap.effect === 1
+            marker.minus.visible = space.trap.effect === -1
+          }
+        }
         space.camels.forEach((camelId, stackIndex) => {
           const group = camelGroups.get(camelId)
           if (group) {
@@ -703,7 +812,8 @@ function RaceBoard({
       renderer.dispose()
       container.removeChild(renderer.domElement)
     }
-  }, [])
+    // Rebuild the whole scene if a new game uses a different track length
+  }, [game.board.length])
 
   useEffect(() => {
     applyStateRef.current?.(game)

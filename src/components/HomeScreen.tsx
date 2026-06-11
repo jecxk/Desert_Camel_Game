@@ -7,14 +7,17 @@ import type { PlayerSetup } from '../types/game'
 interface HomeScreenProps {
   hasSavedGame: boolean
   onContinueSavedGame: () => void
-  onStartGame: (players: PlayerSetup[]) => void
+  onStartGame: (players: PlayerSetup[], finishLine: number) => void
 }
+
+const trackLengthOptions = [10, 12, 14, 16, 18, 20, 24]
 
 const playerCountOptions = Array.from({ length: 7 }, (_, index) => index + 2)
 const defaultBotNames = ['Máy Omar', 'Máy Lina', 'Máy Cát', 'Máy Gió', 'Máy Nắng', 'Máy Mira']
 
 export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: HomeScreenProps) {
   const [playerCount, setPlayerCount] = useState(4)
+  const [trackLength, setTrackLength] = useState(16)
   const [playerNames, setPlayerNames] = useState<string[]>(
     Array.from({ length: 8 }, (_, index) => `Người chơi ${index + 1}`),
   )
@@ -46,7 +49,7 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
     event.preventDefault()
 
     if (canStart) {
-      onStartGame(activePlayers)
+      onStartGame(activePlayers, trackLength)
     }
   }
 
@@ -173,6 +176,21 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
             {playerCountOptions.map((count) => (
               <option key={count} value={count}>
                 {count} người chơi
+              </option>
+            ))}
+          </select>
+
+          <label className="mt-4 block text-sm font-black uppercase tracking-[0.18em] text-stone-700">
+            Độ dài đường đua
+          </label>
+          <select
+            className="mt-2 w-full rounded-xl border border-stone-900/20 bg-white px-3 py-3 text-base font-black outline-none focus:ring-4 focus:ring-orange-300"
+            value={trackLength}
+            onChange={(event) => setTrackLength(Number(event.target.value))}
+          >
+            {trackLengthOptions.map((length) => (
+              <option key={length} value={length}>
+                {length} ô (đích tại ô {length})
               </option>
             ))}
           </select>

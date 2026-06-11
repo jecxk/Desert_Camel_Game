@@ -7,6 +7,8 @@ import { scoreLegBets, takeLegBetTicket } from './game/betting'
 import { createInitialGameState } from './game/createInitialGame'
 import { rollDiceForCurrentPlayer } from './game/dice'
 import { placeFinalBet } from './game/finalBetting'
+import { formatTrapEffect, placeTrap } from './game/traps'
+import type { BoardTrap } from './types/game'
 import {
   clearSavedGameState,
   hasSavedGameState,
@@ -78,7 +80,7 @@ function App() {
     [game, showToast],
   )
 
-  function startGame(playerSetups: PlayerSetup[]) {
+  function startGame(playerSetups: PlayerSetup[], finishLine: number) {
     if (
       hasSavedGame &&
       !window.confirm('Bắt đầu ván mới sẽ ghi đè ván đã lưu. Bạn muốn tiếp tục?')
@@ -86,7 +88,7 @@ function App() {
       return
     }
 
-    const nextGame = createInitialGameState(playerSetups)
+    const nextGame = createInitialGameState(playerSetups, finishLine)
 
     setGame(nextGame)
     setUndoGame(null)
@@ -201,6 +203,19 @@ function App() {
     )
   }
 
+  function handlePlaceTrap(spaceIndex: number, effect: BoardTrap['effect']) {
+    commitGameAction(
+      (currentGame) =>
+        placeTrap(
+          currentGame,
+          currentGame.players[currentGame.currentPlayerIndex].id,
+          spaceIndex,
+          effect,
+        ),
+      `Đã đặt bẫy ${formatTrapEffect(effect)} tại ô ${spaceIndex}.`,
+    )
+  }
+
   function handleUndo() {
     if (!undoGame || game?.gamePhase === 'game-over') {
       return
@@ -285,6 +300,7 @@ function App() {
           onScoreLeg={handleScoreLeg}
           onTakeLegBet={handleTakeLegBet}
           onPlaceFinalBet={handlePlaceFinalBet}
+          onPlaceTrap={handlePlaceTrap}
           onUndo={handleUndo}
           onResetGame={handleResetGame}
         />

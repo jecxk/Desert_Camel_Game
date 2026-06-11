@@ -127,6 +127,7 @@ export function resetLegForNextRound(gameState: GameState): GameState {
       rolledDiceThisLeg: [],
       legBetTickets: initializeLegBetTickets(),
       gamePhase: 'playing',
+      board: gameState.board.map((space) => (space.trap ? { ...space, trap: null } : space)),
       camels: gameState.camels.map((camel) => ({
         ...camel,
         hasMovedThisLeg: false,

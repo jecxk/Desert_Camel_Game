@@ -155,9 +155,22 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
   }
 
   const direction = movingCamel.kind === 'donkey' ? -1 : 1
-  const destinationPosition = camelGroup.sourcePosition + steps * direction
+  const rawDestination = camelGroup.sourcePosition + steps * direction
+  const clampedDestination = Math.max(0, Math.min(rawDestination, gameState.finishLine))
+  const trap = withoutMovingGroup.board.find(
+    (space) => space.index === clampedDestination,
+  )?.trap
+  const destinationPosition = trap ? clampedDestination + trap.effect : rawDestination
+  const stateBeforePlacing = trap
+    ? {
+        ...withoutMovingGroup,
+        players: withoutMovingGroup.players.map((player) =>
+          player.id === trap.ownerPlayerId ? { ...player, coins: player.coins + 1 } : player,
+        ),
+      }
+    : withoutMovingGroup
   const placedState = placeCamelGroupOnDestination(
-    withoutMovingGroup,
+    stateBeforePlacing,
     camelGroup,
     destinationPosition,
   )
@@ -177,11 +190,22 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
     carriedCamelNames.length > 0 ? `, kéo theo ${formatCamelList(carriedCamelNames)}` : ''
   const entityLabel = movingCamel.kind === 'donkey' ? 'Lừa' : 'Lạc đà'
   const directionText = movingCamel.kind === 'donkey' ? ' lùi' : ''
-  const loggedState = addGameLog(
+  let loggedState = addGameLog(
     movedState,
     `${entityLabel} ${movingCamel.name} đi${directionText} ${steps} ô${carryingText}.`,
     'movement',
   )
+
+  if (trap) {
+    const trapOwnerName =
+      gameState.players.find((player) => player.id === trap.ownerPlayerId)?.name ?? 'Chủ bẫy'
+
+    loggedState = addGameLog(
+      loggedState,
+      `${entityLabel} ${movingCamel.name} dính bẫy ${trap.effect === 1 ? 'ốc đảo và tiến thêm 1 ô' : 'ảo ảnh và lùi 1 ô'}. ${trapOwnerName} nhận 1 xu.`,
+      'movement',
+    )
+  }
 
   return hasAnyCamelFinished(loggedState)
     ? {
