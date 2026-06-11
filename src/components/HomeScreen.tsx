@@ -72,11 +72,11 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#e9ba67] text-stone-950">
+    <main className="desert-sky min-h-screen overflow-hidden text-stone-950">
       <section className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 items-center gap-8 px-5 py-8 lg:grid-cols-[1fr_460px]">
-        <div className="max-w-3xl">
+        <div className="rise-in max-w-3xl">
           <div
-            className="mb-8 flex h-28 items-end gap-2 rounded-[2rem] bg-[#f6d590] p-5 shadow-inner"
+            className="mb-8 flex h-28 items-end gap-2 rounded-[2rem] border border-amber-900/10 bg-[#f9dca0]/85 p-5 shadow-[inset_0_2px_8px_rgba(146,64,14,0.18),0_14px_30px_rgba(120,70,20,0.18)] backdrop-blur-sm"
             aria-hidden="true"
           >
             <HeroCamel className="bg-red-500" height="h-14" />
@@ -85,10 +85,11 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
             <HeroCamel className="bg-yellow-400" height="h-12" />
             <HeroCamel className="bg-purple-500" height="h-18" />
           </div>
-          <p className="mb-3 text-sm font-black uppercase tracking-[0.24em] text-orange-900">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-900/10 px-3 py-1 text-sm font-black uppercase tracking-[0.24em] text-orange-900">
+            <span className="h-2 w-2 rounded-full bg-orange-600" />
             Đêm đua chung một màn hình
           </p>
-          <h1 className="max-w-3xl text-5xl font-black leading-none text-stone-950 sm:text-7xl lg:text-8xl">
+          <h1 className="max-w-3xl text-5xl font-black leading-none text-stone-950 drop-shadow-[0_2px_0_rgba(255,247,214,0.6)] sm:text-7xl lg:text-8xl">
             Đua Lạc Đà Sa Mạc
           </h1>
           <p className="mt-6 max-w-2xl text-xl leading-8 text-stone-800">
@@ -97,8 +98,18 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
           </p>
 
           <div className="mt-7 grid gap-3 sm:grid-cols-3">
-            {['2-8 người chơi', '15-30 phút', 'Chung một màn hình'].map((label) => (
-              <div key={label} className="rounded-xl bg-[#fff4d7] p-4 font-black shadow-md">
+            {[
+              { label: '2-8 người chơi', icon: '🐪' },
+              { label: '15-30 phút', icon: '⏱️' },
+              { label: 'Chung một màn hình', icon: '📺' },
+            ].map(({ label, icon }) => (
+              <div
+                key={label}
+                className="lift-card flex items-center gap-3 rounded-xl border border-amber-900/10 bg-[#fff4d7] p-4 font-black shadow-md"
+              >
+                <span className="text-xl" aria-hidden="true">
+                  {icon}
+                </span>
                 {label}
               </div>
             ))}
@@ -109,17 +120,25 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
             type="button"
             onClick={() => setShowRulesModal(true)}
           >
-            Cách chơi
+            Xem cách chơi
           </button>
 
-          <section className="mt-6 rounded-2xl border border-stone-900/20 bg-[#fff4d7] shadow-lg">
+          <section className="mt-6 overflow-hidden rounded-2xl border border-stone-900/20 bg-[#fff4d7] shadow-lg">
             <button
-              className="flex w-full items-center justify-between px-5 py-4 text-left font-black"
+              className="flex w-full items-center justify-between px-5 py-4 text-left font-black transition hover:bg-amber-100/50"
               type="button"
               onClick={() => setShowHowToPlay((isOpen) => !isOpen)}
+              aria-expanded={showHowToPlay}
             >
-              <span>Cách chơi</span>
-              <span>{showHowToPlay ? 'Ẩn' : 'Hiện'}</span>
+              <span>Luật chơi nhanh</span>
+              <span
+                className={`grid h-7 w-7 place-items-center rounded-full bg-stone-950 text-amber-100 transition-transform ${
+                  showHowToPlay ? 'rotate-45' : ''
+                }`}
+                aria-hidden="true"
+              >
+                +
+              </span>
             </button>
             {showHowToPlay && (
               <div className="grid gap-3 border-t border-stone-900/15 px-5 py-4 text-sm font-semibold leading-6 text-stone-700">
@@ -127,11 +146,11 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
                 <p>Khi một lạc đà di chuyển, mọi lạc đà đứng phía trên nó sẽ đi theo.</p>
                 <p>Tính điểm cược chặng sau khi mọi xúc xắc đã dùng. Tính cược chung cuộc khi cuộc đua kết thúc.</p>
                 <button
-                  className="justify-self-start rounded-full bg-stone-950 px-4 py-2 text-sm font-black text-amber-100"
+                  className="justify-self-start rounded-full bg-stone-950 px-4 py-2 text-sm font-black text-amber-100 transition hover:bg-stone-800"
                   type="button"
                   onClick={() => setShowRulesModal(true)}
                 >
-                  Mở hướng dẫn nhanh
+                  Mở hướng dẫn đầy đủ
                 </button>
               </div>
             )}
@@ -139,7 +158,7 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
         </div>
 
         <form
-          className="rounded-2xl border border-stone-900/20 bg-[#fff4d7] p-5 shadow-[0_24px_60px_rgba(75,46,18,0.25)]"
+          className="rise-in rounded-2xl border border-stone-900/20 bg-[#fff4d7] p-5 shadow-[0_24px_60px_rgba(75,46,18,0.25)]"
           onSubmit={handleSubmit}
         >
           <div className="mb-5 flex items-start justify-between gap-4">

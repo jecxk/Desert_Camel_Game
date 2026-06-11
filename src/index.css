@@ -3,20 +3,113 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #d79b3b url("/background.png") center top / cover fixed;
+  background: #e9ba67;
+  color: #1c1917;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
   box-sizing: border-box;
 }
 
+/* Keyboard focus: a clear, on-brand ring without affecting mouse users. */
+:focus-visible {
+  outline: 3px solid #f97316;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Warm desert sky → sand atmosphere shared by the home and game screens. */
+.desert-sky {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(130% 90% at 82% -12%, rgba(255, 244, 205, 0.95), rgba(255, 224, 150, 0) 52%),
+    linear-gradient(180deg, #ffe7ac 0%, #f3c878 42%, #e7ad55 100%);
+}
+
+/* Sun glow + faint dune band, drawn behind content. */
+.desert-sky::before {
+  content: "";
+  position: absolute;
+  top: clamp(-70px, -3vw, -40px);
+  right: 7%;
+  z-index: -1;
+  width: clamp(150px, 17vw, 280px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6d4 0%, #ffd874 52%, rgba(255, 216, 116, 0) 72%);
+  pointer-events: none;
+}
+
+.desert-sky::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: -1;
+  height: 38%;
+  background:
+    radial-gradient(120% 100% at 18% 100%, rgba(214, 150, 64, 0.55), transparent 60%),
+    radial-gradient(140% 100% at 88% 100%, rgba(199, 130, 47, 0.5), transparent 62%);
+  pointer-events: none;
+}
+
+/* Pretty, on-brand scrollbars for inner scroll areas (e.g. the game log). */
+.fancy-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(146, 64, 14, 0.45) transparent;
+}
+
+.fancy-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.fancy-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(146, 64, 14, 0.4);
+}
+
+.fancy-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(146, 64, 14, 0.6);
+}
+
+/* Subtle entrance used on first paint of major surfaces. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sun-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
 .soft-button {
+  border: 1px solid rgba(146, 64, 14, 0.12);
   border-radius: 999px;
   background: #ffffff;
-  padding: 0.65rem 1rem;
+  padding: 0.65rem 1.1rem;
   font-weight: 900;
   color: #292524;
   box-shadow: 0 4px 0 #d6a34d;
@@ -29,6 +122,7 @@ body {
 .soft-button:hover {
   background: #fff7ed;
   transform: translateY(-1px);
+  box-shadow: 0 5px 0 #d6a34d;
 }
 
 .soft-button:active {
@@ -40,6 +134,40 @@ body {
   cursor: not-allowed;
   opacity: 0.45;
   transform: none;
+  box-shadow: 0 4px 0 #d6a34d;
+}
+
+/* Gentle hover lift for interactive cards/tiles. */
+.lift-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.lift-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Readable 2D track shown when the WebGL board can't initialise. */
+.board-fallback {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 0.5rem;
+}
+
+.board-fallback-space {
+  position: relative;
+  display: flex;
+  min-height: 78px;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  border: 2px solid rgba(101, 58, 21, 0.3);
+  border-radius: 0.85rem;
+  background: linear-gradient(160deg, rgba(255, 250, 222, 0.96), rgba(240, 197, 117, 0.96));
+  padding: 1.4rem 0.25rem 0.4rem;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
 }
 
 @keyframes camel-hop {
@@ -435,7 +563,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .camel-hop,
   .dice-result-card-rolling,
-  .dice-result-card-final {
+  .dice-result-card-final,
+  .rise-in {
     animation: none;
+  }
+
+  .lift-card:hover,
+  .soft-button:hover {
+    transform: none;
   }
 }

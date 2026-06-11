@@ -1,6 +1,7 @@
 import { getCurrentPlayer, getLastCamel, getLeadingCamel, isRacingCamel } from '../game/createInitialGame'
 import { formatTrapEffect, getValidTrapSpaces } from '../game/traps'
 import type { BoardTrap } from '../types/game'
+import { ErrorBoundary } from './ErrorBoundary'
 import { HowToPlayGuide } from './HowToPlayGuide'
 import { Modal } from './Modal'
 import type {
@@ -71,7 +72,7 @@ export function GameScreen({
   return (
     <main className="game-screen min-h-screen overflow-x-hidden text-stone-950">
       <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-4 lg:grid-cols-[300px_minmax(0,1fr)_360px]">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#fff4d7] px-5 py-4 shadow-[0_14px_40px_rgba(77,45,18,0.2)] lg:col-span-3">
+        <header className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-900/10 bg-[#fff4d7]/95 px-5 py-4 shadow-[0_14px_40px_rgba(77,45,18,0.2)] backdrop-blur-sm lg:col-span-3">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-orange-900">
               Chặng {game.currentLeg} / {formatGamePhase(game.gamePhase)}
@@ -210,13 +211,25 @@ export function GameScreen({
           )}
 
           <Panel title="Đường đua">
-            <RaceBoard
-              game={game}
-              camelById={camelById}
-              leadingCamelId={leadingCamel?.id}
-              lastCamelId={lastCamel?.id}
-              movingCamelId={lastDiceRoll?.camelId}
-            />
+            <ErrorBoundary
+              fallback={
+                <BoardFallback
+                  game={game}
+                  camelById={camelById}
+                  leadingCamelId={leadingCamel?.id}
+                  lastCamelId={lastCamel?.id}
+                  movingCamelId={lastDiceRoll?.camelId}
+                />
+              }
+            >
+              <RaceBoard
+                game={game}
+                camelById={camelById}
+                leadingCamelId={leadingCamel?.id}
+                lastCamelId={lastCamel?.id}
+                movingCamelId={lastDiceRoll?.camelId}
+              />
+            </ErrorBoundary>
           </Panel>
 
           <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
@@ -253,7 +266,7 @@ export function GameScreen({
 
           <Panel title="Nhật ký ván chơi">
             <LogFilters activeFilter={logFilter} onChange={setLogFilter} />
-            <div className="max-h-80 overflow-y-auto pr-1">
+            <div className="fancy-scroll max-h-80 overflow-y-auto pr-1">
               <div className="grid gap-2">
                 {newestLogEntries.map((entry, index) => (
                   <p
@@ -829,6 +842,71 @@ function RaceBoard({
   )
 }
 
+function BoardFallback({
+  game,
+  camelById,
+  leadingCamelId,
+  lastCamelId,
+  movingCamelId,
+}: {
+  game: GameState
+  camelById: Map<Camel['id'], Camel>
+  leadingCamelId?: Camel['id']
+  lastCamelId?: Camel['id']
+  movingCamelId?: Camel['id']
+}) {
+  return (
+    <div className="grid gap-3">
+      <p className="rounded-xl bg-amber-100 px-3 py-2 text-xs font-bold text-orange-950">
+        Không khởi tạo được sân đua 3D trên thiết bị này — đang hiển thị bản đồ 2D thay thế.
+      </p>
+      <div className="board-fallback">
+        {game.board.map((space) => {
+          const isFinish = space.index === game.finishLine
+          return (
+            <div
+              key={space.index}
+              className="board-fallback-space"
+              title={`Ô ${space.index}${isFinish ? ' (đích)' : ''}`}
+            >
+              <span className="absolute left-1.5 top-1 text-xs font-black text-stone-600">
+                {space.index}
+              </span>
+              {isFinish && <span className="absolute right-1 top-1 text-xs">🏁</span>}
+              {space.trap && (
+                <span
+                  className={`absolute right-1 bottom-1 rounded px-1 text-[0.6rem] font-black ${
+                    space.trap.effect === 1 ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'
+                  }`}
+                >
+                  {space.trap.effect === 1 ? '+1' : '-1'}
+                </span>
+              )}
+              {space.camels.map((camelId, stackIndex) => {
+                const camel = camelById.get(camelId)
+                if (!camel) {
+                  return null
+                }
+                return (
+                  <CamelToken
+                    key={camelId}
+                    camel={camel}
+                    size="track"
+                    stackIndex={stackIndex}
+                    isLeader={camelId === leadingCamelId}
+                    isLast={camelId === lastCamelId}
+                    isMoving={camelId === movingCamelId}
+                  />
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function DicePanel({
   game,
   lastDiceRoll,
@@ -1348,8 +1426,11 @@ function LogFilters({
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl bg-[#fff4d7] p-4 shadow-[0_14px_36px_rgba(77,45,18,0.18)]">
-      <h2 className="mb-3 text-xl font-black">{title}</h2>
+    <section className="rounded-2xl border border-amber-900/10 bg-[#fff4d7] p-4 shadow-[0_14px_36px_rgba(77,45,18,0.18)]">
+      <h2 className="mb-3 flex items-center gap-2 text-xl font-black">
+        <span className="h-4 w-1.5 rounded-full bg-orange-500" aria-hidden="true" />
+        {title}
+      </h2>
       {children}
     </section>
   )
