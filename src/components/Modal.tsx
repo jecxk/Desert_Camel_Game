@@ -62,6 +62,8 @@ export function Modal({ title, eyebrow, isOpen, onClose, children, footer }: Mod
       >
         {/* Notebook page panel */}
         <section
+          aria-modal="true"
+          aria-labelledby="modal-title"
           className="panel-card w-full max-w-3xl overflow-hidden"
           style={{
             animation: 'modalEnter 300ms cubic-bezier(0.34, 1.4, 0.64, 1) both',
@@ -77,7 +79,7 @@ export function Modal({ title, eyebrow, isOpen, onClose, children, footer }: Mod
                   {eyebrow}
                 </span>
               )}
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--ink)]">{title}</h2>
+              <h2 id="modal-title" className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--ink)]">{title}</h2>
             </div>
 
             {/* Circular close button */}
