@@ -5,6 +5,13 @@ import { extname, join, resolve } from 'node:path'
 const port = Number(process.env.PORT ?? 4173)
 const distDir = resolve('dist')
 const rooms = new Map()
+// roomId -> Map(clientId -> { playerId, spectatorName, lastSeenAt }); clients poll every ~1.2s
+const presenceByRoom = new Map()
+// roomId -> timestamp of the last heartbeat or state update
+const lastActivityByRoom = new Map()
+const presenceTtlMs = 8_000
+// Rooms with no connected client for this long are deleted
+const roomIdleTtlMs = 10 * 60_000
 const maxJsonBodyBytes = 1_000_000
 
 const contentTypes = new Map([
@@ -21,7 +28,7 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`)
 
   if (url.pathname.startsWith('/api/rooms/')) {
-    await handleRoomRequest(request, response, decodeURIComponent(url.pathname.slice('/api/rooms/'.length)))
+    await handleRoomRequest(request, response, decodeURIComponent(url.pathname.slice('/api/rooms/'.length)), url)
     return
   }
 
@@ -33,14 +40,23 @@ server.listen(port, '127.0.0.1', () => {
   console.log(`Cloudflare tunnel: cloudflared tunnel --url http://127.0.0.1:${port}`)
 })
 
-async function handleRoomRequest(request, response, roomId) {
+async function handleRoomRequest(request, response, roomId, url) {
   if (!isValidRoomId(roomId)) {
     sendJson(response, 400, { error: 'Invalid room id.' })
     return
   }
 
   if (request.method === 'GET') {
-    sendJson(response, 200, rooms.get(roomId) ?? { game: null, lastDiceRoll: null, version: 0 })
+    recordPresence(
+      roomId,
+      url.searchParams.get('client'),
+      url.searchParams.get('player'),
+      url.searchParams.get('spectator'),
+    )
+
+    const roomState = rooms.get(roomId) ?? { game: null, lastDiceRoll: null, version: 0 }
+
+    sendJson(response, 200, { ...roomState, presence: getRoomPresence(roomId) })
     return
   }
 
@@ -61,12 +77,14 @@ async function handleRoomRequest(request, response, roomId) {
     }
 
     rooms.set(roomId, nextRoom)
+    lastActivityByRoom.set(roomId, Date.now())
     sendJson(response, 200, nextRoom)
     return
   }
 
   if (request.method === 'DELETE') {
     rooms.delete(roomId)
+    lastActivityByRoom.delete(roomId)
     sendJson(response, 200, { game: null, lastDiceRoll: null, version: 0 })
     return
   }
@@ -132,3 +150,68 @@ function readJsonBody(request) {
 function isValidRoomId(roomId) {
   return /^[a-z0-9-]{3,32}$/.test(roomId)
 }
+
+function recordPresence(roomId, clientId, playerId, spectatorName) {
+  if (typeof clientId !== 'string' || !/^[a-z0-9-]{3,64}$/i.test(clientId)) {
+    return
+  }
+
+  const roomPresence = presenceByRoom.get(roomId) ?? new Map()
+  const safePlayerId =
+    typeof playerId === 'string' && playerId.length > 0 && playerId.length <= 64 ? playerId : null
+  const safeSpectatorName =
+    !safePlayerId && typeof spectatorName === 'string' && spectatorName.trim().length > 0
+      ? spectatorName.trim().slice(0, 24)
+      : null
+
+  roomPresence.set(clientId, {
+    playerId: safePlayerId,
+    spectatorName: safeSpectatorName,
+    lastSeenAt: Date.now(),
+  })
+  presenceByRoom.set(roomId, roomPresence)
+  lastActivityByRoom.set(roomId, Date.now())
+}
+
+function getRoomPresence(roomId) {
+  const roomPresence = presenceByRoom.get(roomId)
+
+  if (!roomPresence) {
+    return []
+  }
+
+  const cutoff = Date.now() - presenceTtlMs
+
+  for (const [clientId, entry] of roomPresence) {
+    if (entry.lastSeenAt < cutoff) {
+      roomPresence.delete(clientId)
+    }
+  }
+
+  return [...roomPresence.entries()].map(([clientId, entry]) => ({
+    clientId,
+    playerId: entry.playerId,
+    spectatorName: entry.spectatorName,
+    lastSeenAt: entry.lastSeenAt,
+  }))
+}
+
+// Reclaim rooms abandoned by every player and spectator.
+function sweepIdleRooms() {
+  const cutoff = Date.now() - roomIdleTtlMs
+  const roomIds = new Set([...rooms.keys(), ...presenceByRoom.keys()])
+
+  for (const roomId of roomIds) {
+    const hasLiveClients = getRoomPresence(roomId).length > 0
+    const lastActivity = lastActivityByRoom.get(roomId) ?? 0
+
+    if (!hasLiveClients && lastActivity < cutoff) {
+      rooms.delete(roomId)
+      presenceByRoom.delete(roomId)
+      lastActivityByRoom.delete(roomId)
+      console.log(`Room ${roomId} removed after ${Math.round(roomIdleTtlMs / 60_000)} minutes with no one present.`)
+    }
+  }
+}
+
+setInterval(sweepIdleRooms, 60_000).unref()

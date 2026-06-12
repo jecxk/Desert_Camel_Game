@@ -2,6 +2,17 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Removed visible spectator role controls from room play — setup and in-game
+  identity UI now push every connected browser to claim an ordered player slot.
+- Added pre-game player slot selection for room play — each browser can claim
+  Player 1, Player 2, etc. during setup so turn order is clear before start.
+- Expanded the README hosting guide — added Cloudflare command order, room
+  creation/join steps, player selection, and `EADDRINUSE` troubleshooting.
+- Added per-browser player identity for room play — each device chooses a
+  player in the game screen, stores that choice locally per room, and can only
+  act when that player is taking a turn.
+- Added room-code joining on the setup screen — players can create a
+  self-hosted room, share the full link, or paste the room code to join.
 - Tightened self-hosted friend-play setup — `npm run host` now builds before
   serving, README documents the Cloudflare Tunnel flow, GOAL reflects
   self-hosted in-memory rooms, and room JSON payloads are capped.

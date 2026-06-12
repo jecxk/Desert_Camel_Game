@@ -1,23 +1,34 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { HowToPlayGuide } from './HowToPlayGuide'
 import { Modal } from './Modal'
-import type { PlayerSetup } from '../types/game'
+import type { MapId, PlayerId, PlayerSetup } from '../types/game'
+import { DEFAULT_MAP_ID, MAP_OPTIONS } from '../game/maps'
+import type { RoomPresenceEntry } from '../game/multiplayer'
 
 interface HomeScreenProps {
   hasSavedGame: boolean
   onContinueSavedGame: () => void
-  onStartGame: (players: PlayerSetup[], finishLine: number) => void
+  onStartGame: (players: PlayerSetup[], finishLine: number, mapId: MapId) => void
   multiplayerRoomId: string | null
   multiplayerRoomUrl: string | null
+  roomDeviceCount: number
+  roomPresence: RoomPresenceEntry[]
+  localPlayerId: PlayerId | null
   onCreateMultiplayerRoom: () => void
+  onJoinMultiplayerRoom: (roomId: string) => void
   onCopyMultiplayerLink: () => void
+  onSelectLocalPlayer: (playerId: PlayerId | null) => void
 }
 
 const trackLengthOptions = [10, 12, 14, 16, 18, 20, 24]
 
 const playerCountOptions = Array.from({ length: 7 }, (_, index) => index + 2)
 const defaultBotNames = ['Máy Omar', 'Máy Lina', 'Máy Cát', 'Máy Gió', 'Máy Nắng', 'Máy Mira']
+
+function getSetupPlayerId(index: number): PlayerId {
+  return `player-${index + 1}`
+}
 
 const playerBadgeColors = [
   'bg-red-500',
@@ -36,11 +47,17 @@ export function HomeScreen({
   onStartGame,
   multiplayerRoomId,
   multiplayerRoomUrl,
+  roomDeviceCount,
+  roomPresence,
+  localPlayerId,
   onCreateMultiplayerRoom,
+  onJoinMultiplayerRoom,
   onCopyMultiplayerLink,
+  onSelectLocalPlayer,
 }: HomeScreenProps) {
   const [playerCount, setPlayerCount] = useState(4)
   const [trackLength, setTrackLength] = useState(16)
+  const [mapId, setMapId] = useState<MapId>(DEFAULT_MAP_ID)
   const [playerNames, setPlayerNames] = useState<string[]>(
     Array.from({ length: 8 }, (_, index) => `Người chơi ${index + 1}`),
   )
@@ -49,6 +66,7 @@ export function HomeScreen({
   )
   const [showHowToPlay, setShowHowToPlay] = useState(false)
   const [showRulesModal, setShowRulesModal] = useState(false)
+  const [joinRoomId, setJoinRoomId] = useState('')
   const activePlayers = useMemo(
     () =>
       playerNames.slice(0, playerCount).map((name, index) => ({
@@ -56,6 +74,15 @@ export function HomeScreen({
         isAI: playerTypes[index] === 'ai',
       })),
     [playerCount, playerNames, playerTypes],
+  )
+  const claimedPlayerIds = useMemo(
+    () =>
+      new Set(
+        roomPresence
+          .map((entry) => entry.playerId)
+          .filter((playerId): playerId is PlayerId => Boolean(playerId)),
+      ),
+    [roomPresence],
   )
   const activeNames = activePlayers.map((player) => player.name)
   const duplicateNames = activeNames.filter(
@@ -66,14 +93,49 @@ export function HomeScreen({
   )
   const hasEmptyNames = activeNames.some((name) => name.length === 0)
   const hasDuplicateNames = duplicateNames.length > 0
-  const canStart = !hasEmptyNames && !hasDuplicateNames
+  const selectedSetupPlayerIndex = localPlayerId ? Number(localPlayerId.replace('player-', '')) - 1 : -1
+  const hasSelectedRoomSeat =
+    !multiplayerRoomId ||
+    (Number.isInteger(selectedSetupPlayerIndex) &&
+      selectedSetupPlayerIndex >= 0 &&
+      selectedSetupPlayerIndex < playerCount &&
+      playerTypes[selectedSetupPlayerIndex] === 'human')
+  const needsRoomSeat = Boolean(multiplayerRoomId) && !hasSelectedRoomSeat
+  const canStart = !hasEmptyNames && !hasDuplicateNames && !needsRoomSeat
+
+  useEffect(() => {
+    if (!multiplayerRoomId || !localPlayerId) {
+      return
+    }
+
+    const isActiveHuman =
+      Number.isInteger(selectedSetupPlayerIndex) &&
+      selectedSetupPlayerIndex >= 0 &&
+      selectedSetupPlayerIndex < playerCount &&
+      playerTypes[selectedSetupPlayerIndex] === 'human'
+
+    if (!isActiveHuman) {
+      onSelectLocalPlayer(null)
+    }
+  }, [
+    localPlayerId,
+    multiplayerRoomId,
+    onSelectLocalPlayer,
+    playerCount,
+    playerTypes,
+    selectedSetupPlayerIndex,
+  ])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (canStart) {
-      onStartGame(activePlayers, trackLength)
+      onStartGame(activePlayers, trackLength, mapId)
     }
+  }
+
+  function handleJoinRoom() {
+    onJoinMultiplayerRoom(joinRoomId)
   }
 
   function updatePlayerName(index: number, value: string) {
@@ -95,15 +157,15 @@ export function HomeScreen({
   }
 
   return (
-    <main className="desert-sky min-h-screen overflow-hidden text-stone-950">
+    <main className="desert-sky flex min-h-screen flex-col overflow-hidden text-stone-950 lg:h-screen">
       {/* Animated floating sand particles */}
       <SandParticles />
 
-      <section className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 items-center gap-8 px-5 py-8 lg:grid-cols-[1fr_460px]">
-        <div className="rise-in max-w-3xl">
+      <section className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-8 px-5 py-6 lg:min-h-0 lg:grid-cols-[1fr_460px]">
+        <div className="rise-in max-w-3xl lg:min-h-0">
           {/* Hero camel visualization — larger with bounce + ground shadow */}
           <div
-            className="panel-card mb-8 flex h-36 items-end gap-3 overflow-hidden p-5 pb-0"
+            className="panel-card mb-5 flex h-32 items-end gap-3 overflow-hidden p-5 pb-0"
             aria-hidden="true"
           >
             <div className="flex w-full items-end gap-3 relative pb-4">
@@ -126,7 +188,7 @@ export function HomeScreen({
           <h1
             className="max-w-3xl text-5xl font-extrabold leading-none tracking-tight sm:text-7xl lg:text-8xl"
             style={{
-              background: 'linear-gradient(120deg, #c9852a 0%, #8a6a4d 45%, #6f5d8f 100%)',
+              background: 'linear-gradient(120deg, #d98e1f 0%, #c75b39 48%, #5b4a8f 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
               backgroundClip: 'text',
@@ -135,13 +197,13 @@ export function HomeScreen({
             Đua Lạc Đà Sa Mạc
           </h1>
 
-          <p className="mt-6 max-w-2xl text-xl leading-8 text-[var(--ink)]">
+          <p className="mt-4 max-w-2xl text-lg leading-7 text-[var(--ink)]">
             Tung xúc xắc màu, tạo những chồng lạc đà bất ngờ và đặt cược giữa hỗn loạn.
             Người nói hay nhất chưa chắc là người giàu nhất khi cán đích.
           </p>
 
           {/* Improved feature cards with colored icon backgrounds */}
-          <div className="mt-7 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {[
               { label: '2-8 người chơi', icon: '🐪', bg: 'bg-[var(--note-2)]' },
               { label: '15-30 phút', icon: '⏱️', bg: 'bg-[var(--peach-tint)]' },
@@ -163,7 +225,7 @@ export function HomeScreen({
           </div>
 
           <button
-            className="btn-tonal mt-5 px-5 py-2.5 text-sm"
+            className="btn-tonal mt-4 px-5 py-2.5 text-sm"
             style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
             type="button"
             onClick={() => setShowRulesModal(true)}
@@ -172,7 +234,7 @@ export function HomeScreen({
           </button>
 
           {/* Decorative desert horizon line */}
-          <div className="my-6 flex items-center gap-3" aria-hidden="true">
+          <div className="my-4 flex items-center gap-3" aria-hidden="true">
             <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-900/25 to-transparent" />
             <span className="text-lg opacity-60">🏜️</span>
             <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-900/25 to-transparent" />
@@ -222,18 +284,22 @@ export function HomeScreen({
               </div>
             </div>
           </section>
+
+          <p className="mt-4 text-center text-xs font-semibold text-[var(--ink-soft)]">
+            Được tạo với <span className="text-red-500" aria-label="tình yêu">❤️</span> cho những đêm chơi game
+          </p>
         </div>
 
-        {/* Premium form panel with gradient header and backdrop blur */}
+        {/* Premium form panel: header pinned, body scrolls, start button pinned */}
         <form
-          className="rise-in panel-card overflow-hidden"
+          className="rise-in panel-card flex flex-col overflow-hidden lg:max-h-full lg:min-h-0"
           onSubmit={handleSubmit}
         >
           {/* Header strip */}
-          <div className="border-b border-[var(--line)] bg-[var(--note)] px-5 py-5">
+          <div className="border-b border-[var(--line)] bg-[var(--note)] px-5 py-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-extrabold tracking-tight">Thiết lập người chơi</h2>
+                <h2 className="text-2xl font-extrabold tracking-tight">Thiết lập ván đua</h2>
                 <p className="mt-1 text-sm font-semibold text-[var(--ink-soft)]">
                   Mỗi tên phải khác nhau trước khi cuộc đua bắt đầu.
                 </p>
@@ -244,54 +310,106 @@ export function HomeScreen({
             </div>
           </div>
 
-          <div className="px-5 pb-5">
-            <section className="mb-4 mt-1 rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-extrabold">Phòng chơi online</p>
-                  <p className="mt-1 text-xs font-semibold leading-5 text-[var(--ink-soft)]">
-                    Chạy bằng máy chủ cục bộ. Gửi liên kết Cloudflare cho bạn cùng chơi chung một ván.
-                  </p>
-                </div>
-                {multiplayerRoomId && (
-                  <span className="mono rounded-lg bg-[var(--console)] px-2 py-1 text-xs font-bold text-[var(--console-ink)]">
-                    {multiplayerRoomId}
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+            <section className="mb-4 mt-4 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--panel-2)]">
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--note)]/60 px-3 py-2.5">
+                <p className="flex items-center gap-2 text-sm font-extrabold">
+                  <span aria-hidden="true">🌐</span>
+                  Phòng chơi online
+                </p>
+                {multiplayerRoomId ? (
+                  <span className="flex items-center gap-2">
+                    {roomDeviceCount > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-700">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                        {roomDeviceCount} thiết bị
+                      </span>
+                    )}
+                    <span className="mono rounded-lg bg-[var(--console)] px-2 py-1 text-xs font-bold text-[var(--console-ink)]">
+                      {multiplayerRoomId}
+                    </span>
                   </span>
+                ) : (
+                  <span className="text-xs font-semibold text-[var(--ink-faint)]">Chưa có phòng</span>
                 )}
               </div>
 
               {multiplayerRoomUrl ? (
-                <div className="mt-3 grid gap-2">
-                  <input
-                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-soft)]"
-                    value={multiplayerRoomUrl}
-                    readOnly
-                    aria-label="Liên kết phòng chơi online"
-                  />
-                  <button
-                    className="btn-tonal w-full px-3 py-2 text-sm"
-                    style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
-                    type="button"
-                    onClick={onCopyMultiplayerLink}
-                  >
-                    Sao chép liên kết phòng
-                  </button>
+                <div className="grid gap-2 p-3">
+                  <p className="text-xs font-semibold leading-5 text-[var(--ink-soft)]">
+                    Gửi liên kết này cho bạn cùng chơi chung một ván.
+                  </p>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <input
+                      className="mono w-full truncate rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-soft)]"
+                      value={multiplayerRoomUrl}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                      aria-label="Liên kết phòng chơi online"
+                    />
+                    <button
+                      className="btn-tonal px-3 py-2 text-sm"
+                      style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
+                      type="button"
+                      onClick={onCopyMultiplayerLink}
+                    >
+                      📋 Sao chép
+                    </button>
+                  </div>
+                  {roomPresence.length > 0 && (
+                    <p className="mono flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[var(--panel)] px-2.5 py-1.5 text-xs font-bold text-[var(--ink-soft)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                        {claimedPlayerIds.size} người chơi
+                      </span>
+                    </p>
+                  )}
                 </div>
               ) : (
-                <button
-                  className="btn-tonal mt-3 w-full px-3 py-2 text-sm"
-                  style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
-                  type="button"
-                  onClick={onCreateMultiplayerRoom}
-                >
-                  Tạo phòng chơi online
-                </button>
+                <div className="grid gap-2.5 p-3">
+                  <button
+                    className="btn-tonal w-full px-3 py-2.5 text-sm"
+                    style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
+                    type="button"
+                    onClick={onCreateMultiplayerRoom}
+                  >
+                    ✨ Tạo phòng mới
+                  </button>
+                  <div className="flex items-center gap-2" aria-hidden="true">
+                    <span className="h-px flex-1 bg-[var(--line)]" />
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--ink-faint)]">hoặc vào phòng có sẵn</span>
+                    <span className="h-px flex-1 bg-[var(--line)]" />
+                  </div>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <input
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm font-semibold text-[var(--ink)] outline-none focus:border-[var(--purple)]"
+                      value={joinRoomId}
+                      onChange={(event) => setJoinRoomId(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          handleJoinRoom()
+                        }
+                      }}
+                      placeholder="Nhập mã phòng"
+                      aria-label="Nhập mã phòng online"
+                    />
+                    <button
+                      className="btn-tonal px-4 py-2 text-sm"
+                      style={{ background: 'var(--leaf)', color: '#fff', border: 'none' }}
+                      type="button"
+                      onClick={() => handleJoinRoom()}
+                    >
+                      Vào phòng
+                    </button>
+                  </div>
+                </div>
               )}
             </section>
 
             {hasSavedGame && (
               <button
-                className="btn-tonal mb-4 mt-1 w-full px-4 py-3.5 text-base"
+                className="btn-tonal mb-4 w-full px-4 py-3 text-base"
                 style={{ background: 'var(--purple-deep)', color: '#fff', border: 'none' }}
                 type="button"
                 onClick={onContinueSavedGame}
@@ -301,35 +419,78 @@ export function HomeScreen({
               </button>
             )}
 
-            <label className="block mono text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">
-              Số người chơi
-            </label>
-            <select
-              className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-3 text-base font-black outline-none focus:ring-4 focus:ring-[var(--purple)]"
-              value={playerCount}
-              onChange={(event) => setPlayerCount(Number(event.target.value))}
-            >
-              {playerCountOptions.map((count) => (
-                <option key={count} value={count}>
-                  {count} người chơi
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block mono text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">
+                  Số người chơi
+                </label>
+                <select
+                  className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 text-base font-black outline-none focus:border-[var(--purple)]"
+                  value={playerCount}
+                  onChange={(event) => setPlayerCount(Number(event.target.value))}
+                >
+                  {playerCountOptions.map((count) => (
+                    <option key={count} value={count}>
+                      {count} người
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block mono text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">
+                  Đường đua
+                </label>
+                <select
+                  className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 text-base font-black outline-none focus:border-[var(--purple)]"
+                  value={trackLength}
+                  onChange={(event) => setTrackLength(Number(event.target.value))}
+                >
+                  {trackLengthOptions.map((length) => (
+                    <option key={length} value={length}>
+                      {length} ô
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
             <label className="mt-4 block mono text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-soft)]">
-              Độ dài đường đua
+              Bản đồ
             </label>
-            <select
-              className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-3 text-base font-black outline-none focus:ring-4 focus:ring-[var(--purple)]"
-              value={trackLength}
-              onChange={(event) => setTrackLength(Number(event.target.value))}
-            >
-              {trackLengthOptions.map((length) => (
-                <option key={length} value={length}>
-                  {length} ô (đích tại ô {length})
-                </option>
-              ))}
-            </select>
+            <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Chọn bản đồ">
+              {MAP_OPTIONS.map((map) => {
+                const isSelected = mapId === map.id
+                return (
+                  <button
+                    key={map.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => setMapId(map.id)}
+                    className="relative grid justify-items-center gap-1 rounded-xl border-2 p-3 text-center transition-all duration-150"
+                    style={{
+                      borderColor: isSelected ? 'var(--purple)' : 'var(--line)',
+                      background: isSelected ? 'var(--purple-tint)' : 'var(--note)',
+                    }}
+                  >
+                    {isSelected && (
+                      <span
+                        className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-black text-white"
+                        style={{ background: 'var(--purple)' }}
+                        aria-hidden="true"
+                      >
+                        ✓
+                      </span>
+                    )}
+                    <span className="text-2xl leading-none" aria-hidden="true">{map.emoji}</span>
+                    <span className="text-xs font-extrabold leading-tight text-[var(--ink)]">{map.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-2 min-h-9 text-xs font-semibold leading-snug text-[var(--ink-soft)]">
+              {MAP_OPTIONS.find((map) => map.id === mapId)?.description}
+            </p>
 
             {/* Improved player cards with color badges */}
             <div className="mt-5 grid gap-3">
@@ -341,6 +502,10 @@ export function HomeScreen({
                     (candidate) => candidate.toLowerCase() === name.toLowerCase(),
                   ) !== index
                 const badgeColor = playerBadgeColors[index % playerBadgeColors.length]
+                const playerId = getSetupPlayerId(index)
+                const isSelectedLocalPlayer = localPlayerId === playerId
+                const isClaimedByOtherDevice = claimedPlayerIds.has(playerId) && !isSelectedLocalPlayer
+                const canClaimPlayer = Boolean(multiplayerRoomId) && playerTypes[index] === 'human'
 
                 return (
                   <div key={index} className="note-card grid gap-2 p-3 transition-transform duration-200 hover:-translate-y-0.5">
@@ -371,6 +536,32 @@ export function HomeScreen({
                         ))}
                       </div>
                     </div>
+                    {multiplayerRoomId && (
+                      <button
+                        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm font-extrabold transition ${
+                          isSelectedLocalPlayer
+                            ? 'border-[var(--leaf)] bg-[var(--leaf)] text-white'
+                            : isClaimedByOtherDevice
+                              ? 'border-[var(--line)] bg-[var(--note-2)] text-[var(--ink-faint)]'
+                              : 'border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] hover:border-[var(--line-strong)]'
+                        }`}
+                        type="button"
+                        onClick={() => onSelectLocalPlayer(playerId)}
+                        disabled={!canClaimPlayer || isClaimedByOtherDevice}
+                        aria-pressed={isSelectedLocalPlayer}
+                      >
+                        <span>
+                          {isSelectedLocalPlayer
+                            ? 'Bạn đang ngồi ở vị trí này'
+                            : isClaimedByOtherDevice
+                              ? 'Đã có thiết bị khác chọn'
+                              : playerTypes[index] === 'ai'
+                                ? 'Vị trí của máy'
+                                : 'Tôi là người chơi này'}
+                        </span>
+                        <span className="mono text-xs opacity-80">P{index + 1}</span>
+                      </button>
+                    )}
                     <label className="grid gap-1">
                       <span className="sr-only">Tên người chơi {index + 1}</span>
                       <input
@@ -390,11 +581,13 @@ export function HomeScreen({
               })}
             </div>
 
-            {(hasEmptyNames || hasDuplicateNames) && (
+            {(hasEmptyNames || hasDuplicateNames || needsRoomSeat) && (
               <p className="mt-4 rounded-xl border-l-[3px] border-[var(--coral)] bg-[#f6e3dc] px-3 py-2 text-sm font-bold text-[var(--coral-deep)]">
                 {hasEmptyNames
                   ? 'Vui lòng nhập tên cho mọi người chơi.'
-                  : 'Vui lòng đặt tên người chơi không trùng nhau.'}
+                  : hasDuplicateNames
+                    ? 'Vui lòng đặt tên người chơi không trùng nhau.'
+                    : 'Hãy chọn bạn ngồi ở vị trí người chơi nào trước khi bắt đầu.'}
               </p>
             )}
 
@@ -418,13 +611,6 @@ export function HomeScreen({
           </div>
         </form>
       </section>
-
-      {/* Footer attribution bar */}
-      <footer className="border-t border-[var(--line)] bg-[var(--note)]/40">
-        <div className="mx-auto max-w-7xl px-5 py-4 text-center text-sm font-semibold text-[var(--ink-soft)]">
-          Được tạo với <span className="text-red-500" aria-label="tình yêu">❤️</span> cho những đêm chơi game
-        </div>
-      </footer>
 
       <Modal
         title="Hướng dẫn nhanh"

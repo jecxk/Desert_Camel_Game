@@ -5,6 +5,7 @@ export type CamelId = RacingCamelId | DonkeyId
 export type CamelKind = 'racer' | 'donkey'
 
 export type AppView = 'setup' | 'game'
+export type MapId = 'oasis-circle' | 'canyon-run' | 'dune-loop'
 export type GamePhase = 'setup' | 'playing' | 'leg-scoring' | 'final-scoring' | 'game-over'
 export type FinalBetType = 'winner' | 'loser'
 export type GameLogCategory = 'movement' | 'bets' | 'scoring' | 'system'
@@ -120,6 +121,7 @@ export interface GameState {
   currentPlayerIndex: number
   currentLeg: number
   finishLine: number
+  mapId: MapId
   availableDice: CamelId[]
   rolledDiceThisLeg: DiceRoll[]
   legBetTickets: LegBetTicket[]

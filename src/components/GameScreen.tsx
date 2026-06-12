@@ -1,4 +1,9 @@
 import { getCurrentPlayer, getLastCamel, getLeadingCamel, isRacingCamel } from '../game/createInitialGame'
+import { isCrestSpace } from '../game/maps'
+import {
+  getOnlinePlayerIds,
+  type RoomPresenceEntry,
+} from '../game/multiplayer'
 import { formatTrapEffect, getValidTrapSpaces } from '../game/traps'
 import type { BoardTrap } from '../types/game'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -12,12 +17,14 @@ import type {
   GameLogCategory,
   GameState,
   LegBetResult,
+  PlayerId,
   RacingCamelId,
 } from '../types/game'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { buildBoardLayout } from './mapLayouts'
 
 // BoxGeometry face order: +x,-x,+y,-y,+z,-z -> values 1,1,2,2,3,3
 const FACE_VALUES = [1, 1, 2, 2, 3, 3]
@@ -62,6 +69,11 @@ interface GameScreenProps {
   onPlaceTrap: (spaceIndex: number, effect: BoardTrap['effect']) => void
   canUndo: boolean
   isAITurn: boolean
+  multiplayerRoomId: string | null
+  localPlayerId: PlayerId | null
+  roomPresence: RoomPresenceEntry[]
+  canLocalPlayerAct: boolean
+  onSelectLocalPlayer: (playerId: PlayerId) => void
   onUndo: () => void
   onResetGame: () => void
 }
@@ -77,6 +89,11 @@ export function GameScreen({
   onPlaceTrap,
   canUndo,
   isAITurn,
+  multiplayerRoomId,
+  localPlayerId,
+  roomPresence,
+  canLocalPlayerAct,
+  onSelectLocalPlayer,
   onUndo,
   onResetGame,
 }: GameScreenProps) {
@@ -95,7 +112,9 @@ export function GameScreen({
   const newestLogEntries = [...game.gameLog]
     .filter((entry) => logFilter === 'all' || entry.category === logFilter)
     .reverse()
-  const canAct = game.gamePhase === 'playing' && !isAITurn
+  const identityDisabledReason = getIdentityDisabledReason(game, multiplayerRoomId, localPlayerId)
+  const onlinePlayerIds = useMemo(() => getOnlinePlayerIds(roomPresence), [roomPresence])
+  const canAct = game.gamePhase === 'playing' && !isAITurn && canLocalPlayerAct
   const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
   const [leftWidth, setLeftWidth] = useState(270)
   const [rightWidth, setRightWidth] = useState(320)
@@ -175,14 +194,29 @@ export function GameScreen({
               game={game}
               camelById={camelById}
               isAITurn={isAITurn}
+              multiplayerRoomId={multiplayerRoomId}
+              localPlayerId={localPlayerId}
+              onlinePlayerIds={onlinePlayerIds}
             />
           </Panel>
+
+          {multiplayerRoomId && (
+            <Panel title="Bạn là ai?" icon="🪪">
+              <PlayerIdentityPicker
+                players={game.players}
+                localPlayerId={localPlayerId}
+                currentPlayerId={currentPlayer.id}
+                onlinePlayerIds={onlinePlayerIds}
+                onSelectLocalPlayer={onSelectLocalPlayer}
+              />
+            </Panel>
+          )}
 
           <Panel title="Hành động" icon="⚡">
             <div className="grid gap-1.5">
               <ActionButton
                 label="🎲 Tung xúc xắc"
-                helper={canAct ? 'Chọn ngẫu nhiên một xúc xắc lạc đà, +1 xu.' : getDisabledReason(game.gamePhase, isAITurn)}
+                helper={canAct ? 'Chọn ngẫu nhiên một xúc xắc lạc đà, +1 xu.' : getDisabledReason(game.gamePhase, isAITurn, identityDisabledReason)}
                 disabled={!canAct}
                 tone="primary"
                 onClick={onRollDice}
@@ -190,7 +224,7 @@ export function GameScreen({
               />
               <ActionButton
                 label="🎫 Lấy vé cược chặng"
-                helper={canAct ? 'Chọn một vé trong khu cược.' : getDisabledReason(game.gamePhase, isAITurn)}
+                helper={canAct ? 'Chọn một vé trong khu cược.' : getDisabledReason(game.gamePhase, isAITurn, identityDisabledReason)}
                 disabled={!canAct}
                 tone="amber"
                 ariaLabel="Lấy một vé cược chặng trong khu cược"
@@ -200,7 +234,7 @@ export function GameScreen({
               />
               <ActionButton
                 label="🏆 Cược thắng chung cuộc"
-                helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn)}
+                helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn, identityDisabledReason)}
                 disabled={!canAct}
                 tone="blue"
                 onClick={() => setFinalBetModalType('winner')}
@@ -208,7 +242,7 @@ export function GameScreen({
               />
               <ActionButton
                 label="💀 Cược về cuối"
-                helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn)}
+                helper={canAct ? 'Được giữ nửa bí mật đến lúc tính điểm cuối.' : getDisabledReason(game.gamePhase, isAITurn, identityDisabledReason)}
                 disabled={!canAct}
                 tone="purple"
                 onClick={() => setFinalBetModalType('loser')}
@@ -219,7 +253,7 @@ export function GameScreen({
                 helper={
                   canAct
                     ? 'Đặt bẫy ốc đảo (+1) hoặc ảo ảnh (-1) lên một ô trống.'
-                    : getDisabledReason(game.gamePhase, isAITurn)
+                    : getDisabledReason(game.gamePhase, isAITurn, identityDisabledReason)
                 }
                 disabled={!canAct || validTrapSpaces.length === 0}
                 tone="amber"
@@ -230,9 +264,13 @@ export function GameScreen({
                 className="btn-tonal rounded-lg px-3 py-2 text-sm text-white"
                 style={{ background: 'var(--leaf)', color: '#fff' }}
                 type="button"
-                disabled={game.gamePhase !== 'leg-scoring'}
+                disabled={game.gamePhase !== 'leg-scoring' || !canLocalPlayerAct}
                 onClick={onScoreLeg}
-                title={game.gamePhase === 'leg-scoring' ? 'Tính các vé cược chặng đang có.' : 'Khả dụng sau khi cả bảy xúc xắc đã được tung.'}
+                title={
+                  game.gamePhase === 'leg-scoring' && canLocalPlayerAct
+                    ? 'Tính các vé cược chặng đang có.'
+                    : identityDisabledReason ?? 'Khả dụng sau khi cả bảy xúc xắc đã được tung.'
+                }
                 aria-label="Tính điểm chặng hiện tại"
               >
                 ✅ Tính điểm chặng
@@ -338,6 +376,7 @@ export function GameScreen({
               <BettingMarket
                 game={game}
                 isAITurn={isAITurn}
+                canLocalPlayerAct={canLocalPlayerAct}
                 onTakeLegBet={onTakeLegBet}
               />
             </Panel>
@@ -348,7 +387,12 @@ export function GameScreen({
 
         <aside className="fancy-scroll flex min-h-0 flex-col overflow-y-auto border-l border-[var(--line)] bg-[var(--panel)]">
           <Panel title="Bảng điểm" icon="💰">
-            <Scoreboard players={playerRanking} currentPlayerId={currentPlayer.id} camelById={camelById} />
+            <Scoreboard
+              players={playerRanking}
+              currentPlayerId={currentPlayer.id}
+              camelById={camelById}
+              onlinePlayerIds={multiplayerRoomId ? onlinePlayerIds : null}
+            />
           </Panel>
 
           {game.lastLegScoringSummary && (
@@ -550,7 +594,6 @@ function RulesSummaryCard() {
   )
 }
 
-const TRACK_RADIUS = 10
 const CAMEL_STACK_HEIGHT = 1.05
 const CAMEL_3D_COLORS: Record<string, number> = {
   red: 0xef4444,
@@ -560,10 +603,6 @@ const CAMEL_3D_COLORS: Record<string, number> = {
   purple: 0xa855f7,
   'donkey-black': 0x292524,
   'donkey-white': 0xf5f5f4,
-}
-
-function spaceAngle(index: number, spaceCount: number): number {
-  return ((-90 + (index / spaceCount) * 360) * Math.PI) / 180
 }
 
 function makeTextSprite(text: string, color = '#3f2a14'): THREE.Sprite {
@@ -595,7 +634,7 @@ function buildCamel3D(camel: Camel): THREE.Group {
     return mesh
   }
 
-  addBox(1.2, 0.55, 0.55, 0, 0.65, 0) // body
+  const body = addBox(1.2, 0.55, 0.55, 0, 0.65, 0) // body
   if (camel.kind === 'donkey') {
     addBox(0.12, 0.45, 0.12, 0.62, 1.35, -0.12) // ears
     addBox(0.12, 0.45, 0.12, 0.62, 1.35, 0.12)
@@ -603,45 +642,25 @@ function buildCamel3D(camel: Camel): THREE.Group {
     addBox(0.5, 0.35, 0.45, -0.05, 1.05, 0) // hump
   }
   addBox(0.25, 0.6, 0.25, 0.5, 1.05, 0) // neck
-  addBox(0.42, 0.26, 0.3, 0.62, 1.35, 0) // head
+  const head = addBox(0.42, 0.26, 0.3, 0.62, 1.35, 0) // head
+  const legs: THREE.Mesh[] = []
   for (const [lx, lz] of [[-0.42, -0.18], [-0.42, 0.18], [0.42, -0.18], [0.42, 0.18]]) {
-    addBox(0.16, 0.45, 0.16, lx, 0.22, lz) // legs
+    // Pivot at the hip so the leg swings instead of spinning around its center
+    const legGeometry = new THREE.BoxGeometry(0.16, 0.45, 0.16)
+    legGeometry.translate(0, -0.225, 0)
+    const leg = new THREE.Mesh(legGeometry, material)
+    leg.position.set(lx, 0.445, lz)
+    leg.castShadow = true
+    group.add(leg)
+    legs.push(leg)
   }
   group.userData.baseScale = 1
+  group.userData.body = body
+  group.userData.head = head
+  group.userData.legs = legs
+  group.userData.gaitPhase = Math.random() * Math.PI * 2
+  group.userData.hoverScale = 1
   return group
-}
-
-function addPalmTree(scene: THREE.Scene, x: number, z: number) {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.2, 2.2, 8),
-    new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 }),
-  )
-  trunk.position.set(x, 1.1, z)
-  trunk.castShadow = true
-  scene.add(trunk)
-  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.8 })
-  for (let i = 0; i < 5; i += 1) {
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.35), leafMaterial)
-    const angle = (i / 5) * Math.PI * 2
-    leaf.position.set(x + Math.cos(angle) * 0.6, 2.25, z + Math.sin(angle) * 0.6)
-    leaf.rotation.y = -angle
-    leaf.rotation.z = 0.35
-    leaf.castShadow = true
-    scene.add(leaf)
-  }
-}
-
-function addCactus(scene: THREE.Scene, x: number, z: number) {
-  const material = new THREE.MeshStandardMaterial({ color: 0x3a7d44, roughness: 0.8 })
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.6, 10), material)
-  body.position.set(x, 0.8, z)
-  body.castShadow = true
-  scene.add(body)
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 8), material)
-  arm.position.set(x + 0.35, 1.0, z)
-  arm.rotation.z = Math.PI / 4
-  arm.castShadow = true
-  scene.add(arm)
 }
 
 const BOARD_HEIGHT_STORAGE_KEY = 'desert-camel-board-height'
@@ -694,21 +713,29 @@ function RaceBoard({
       return
     }
 
+    // Sync the ref before building: this effect runs before the gameRef-update
+    // effect below, so a remote map/track change would otherwise rebuild the
+    // scene from the previous game's layout.
+    gameRef.current = game
+
     const spaceCount = gameRef.current.board.length
     const finishLine = gameRef.current.finishLine
+    const layout = buildBoardLayout(gameRef.current.mapId, spaceCount)
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0xfde7b8)
     scene.fog = new THREE.Fog(0xfde7b8, 40, 80)
 
     const camera = new THREE.PerspectiveCamera(50, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200)
-    camera.position.set(0, 15, 19)
+    camera.position.set(...layout.cameraPosition)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(container.clientWidth, container.clientHeight)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.15
     container.appendChild(renderer.domElement)
 
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -716,10 +743,11 @@ function RaceBoard({
     controls.maxPolarAngle = Math.PI / 2.15
     controls.minDistance = 6
     controls.maxDistance = 45
-    controls.target.set(0, 0, 0)
+    controls.target.set(layout.center.x, 0, layout.center.z)
 
-    scene.add(new THREE.AmbientLight(0xfff4d7, 0.85))
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6)
+    // ACES tone mapping compresses highlights, so lights run a bit hotter
+    scene.add(new THREE.AmbientLight(0xfff4d7, 1.0))
+    const sun = new THREE.DirectionalLight(0xfff2dd, 2.0)
     sun.position.set(18, 26, 12)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -731,22 +759,20 @@ function RaceBoard({
 
     // Sand ground
     const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(35, 64),
-      new THREE.MeshStandardMaterial({ color: 0xe8c57a, roughness: 1 }),
+      layout.groundGeometry,
+      new THREE.MeshStandardMaterial({ color: layout.groundColor, roughness: 1, side: THREE.DoubleSide }),
     )
-    ground.rotation.x = -Math.PI / 2
     ground.receiveShadow = true
     scene.add(ground)
 
-    // Track ring base
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(TRACK_RADIUS - 1.6, TRACK_RADIUS + 1.6, 64),
-      new THREE.MeshStandardMaterial({ color: 0xd9a85c, roughness: 0.95 }),
+    // Track base ribbon following the map's path
+    const track = new THREE.Mesh(
+      layout.trackGeometry,
+      new THREE.MeshStandardMaterial({ color: layout.trackColor, roughness: 0.95, side: THREE.DoubleSide }),
     )
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.02
-    ring.receiveShadow = true
-    scene.add(ring)
+    track.position.y = 0.02
+    track.receiveShadow = true
+    scene.add(track)
 
     // Track space tiles + number labels
     const tiles: THREE.Mesh[] = []
@@ -757,34 +783,33 @@ function RaceBoard({
       minus: THREE.Sprite
     }> = []
     for (let i = 0; i < spaceCount; i += 1) {
-      const angle = spaceAngle(i, spaceCount)
-      const x = Math.cos(angle) * TRACK_RADIUS
-      const z = Math.sin(angle) * TRACK_RADIUS
+      const { x, y, z, yaw, nx, nz } = layout.spaces[i]
       const isFinish = i === finishLine
+      const isCrest = isCrestSpace(gameRef.current.mapId, i, finishLine)
       const tileMaterial = new THREE.MeshStandardMaterial({
-        color: isFinish ? 0x16a34a : i % 2 === 0 ? 0xf3d9a4 : 0xeac484,
+        color: isFinish ? 0x16a34a : isCrest ? 0xdf9f55 : i % 2 === 0 ? 0xf3d9a4 : 0xeac484,
         roughness: 0.85,
       })
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.4), tileMaterial)
-      tile.position.set(x, 0.09, z)
-      tile.rotation.y = -angle
+      tile.position.set(x, y + 0.09, z)
+      tile.rotation.y = yaw
       tile.receiveShadow = true
       tile.userData.baseColor = tileMaterial.color.getHex()
       tiles.push(tile)
       scene.add(tile)
 
-      const label = makeTextSprite(String(i), isFinish ? '#14532d' : '#3f2a14')
-      label.position.set(x * 1.18, 0.7, z * 1.18)
+      const label = makeTextSprite(String(i), isFinish ? '#14532d' : isCrest ? '#92400e' : '#3f2a14')
+      label.position.set(x + nx * 1.8, y + 0.7, z + nz * 1.8)
       scene.add(label)
       if (i === 0 || isFinish) {
         const flag = makeTextSprite(i === 0 ? '🏁' : '🏆')
-        flag.position.set(x * 1.18, 1.7, z * 1.18)
+        flag.position.set(x + nx * 1.8, y + 1.7, z + nz * 1.8)
         scene.add(flag)
       }
 
       // Hidden trap marker, toggled from game state
       const markerGroup = new THREE.Group()
-      markerGroup.position.set(x, 0.18, z)
+      markerGroup.position.set(x, y + 0.18, z)
       markerGroup.visible = false
       const disc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.8, 0.8, 0.12, 24),
@@ -807,7 +832,7 @@ function RaceBoard({
       new THREE.ConeGeometry(3.4, 4.2, 4),
       new THREE.MeshStandardMaterial({ color: 0xd6a24e, roughness: 0.7, flatShading: true }),
     )
-    pyramid.position.y = 2.1
+    pyramid.position.set(layout.pyramid.x, 2.1, layout.pyramid.z)
     pyramid.rotation.y = Math.PI / 4
     pyramid.castShadow = true
     scene.add(pyramid)
@@ -836,7 +861,11 @@ function RaceBoard({
         (v) => new THREE.MeshStandardMaterial({ map: makeFaceTexture(v, accent), roughness: 0.55 }),
       )
       dropDie.material = dieMaterials
-      dropDie.position.set((Math.random() - 0.5) * 1.2, 16, (Math.random() - 0.5) * 1.2)
+      dropDie.position.set(
+        layout.pyramid.x + (Math.random() - 0.5) * 1.2,
+        16,
+        layout.pyramid.z + (Math.random() - 0.5) * 1.2,
+      )
       dropDie.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3)
       dieVel.set((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5)
       dieSpin.set(Math.random() * 6 + 3, Math.random() * 6 + 3, Math.random() * 4)
@@ -844,27 +873,53 @@ function RaceBoard({
       dieState = 'falling'
     }
 
-    // Oasis
-    const oasis = new THREE.Mesh(
-      new THREE.CircleGeometry(1.6, 40),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.2 }),
-    )
-    oasis.rotation.x = -Math.PI / 2
-    oasis.position.set(4.6, 0.03, 2.6)
-    scene.add(oasis)
+    // Map-specific scenery (oasis pools, palms, mesas, dunes…)
+    layout.decorate(scene)
 
-    addPalmTree(scene, 5.8, 1.2)
-    addPalmTree(scene, 3.6, 4.2)
-    addPalmTree(scene, -14.5, -13)
-    addCactus(scene, -4.6, 3.4)
-    addCactus(scene, 14, 13.5)
-    addCactus(scene, -15, 12)
+    // Pooled dust particles — spawned on camel hops/landings and die impacts.
+    // Dead particles fade toward the sky color, then park far below the board.
+    const PARTICLE_COUNT = 240
+    const particleGeometry = new THREE.BufferGeometry()
+    const particlePositions = new Float32Array(PARTICLE_COUNT * 3)
+    particlePositions.fill(-999)
+    const particleColors = new Float32Array(PARTICLE_COUNT * 3)
+    particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3))
+    particleGeometry.setAttribute('color', new THREE.BufferAttribute(particleColors, 3))
+    const particlePoints = new THREE.Points(
+      particleGeometry,
+      new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }),
+    )
+    particlePoints.frustumCulled = false
+    scene.add(particlePoints)
+    const fadeColor = new THREE.Color(0xfde7b8)
+    const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
+      vel: new THREE.Vector3(),
+      color: new THREE.Color(),
+      life: 0,
+      maxLife: 1,
+    }))
+    let particleCursor = 0
+    const spawnDust = (x: number, y: number, z: number, count: number, colorHex = 0xdebd7e, spread = 1) => {
+      for (let n = 0; n < count; n += 1) {
+        const i = particleCursor
+        particleCursor = (particleCursor + 1) % PARTICLE_COUNT
+        const p = particles[i]
+        p.life = p.maxLife = 0.45 + Math.random() * 0.4
+        p.color.setHex(colorHex)
+        p.vel.set((Math.random() - 0.5) * 2.4 * spread, 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 2.4 * spread)
+        particlePositions[i * 3] = x + (Math.random() - 0.5) * 0.5
+        particlePositions[i * 3 + 1] = y + Math.random() * 0.2
+        particlePositions[i * 3 + 2] = z + (Math.random() - 0.5) * 0.5
+      }
+    }
 
     // Camel meshes — one persistent group per camel, lerped toward targets
     const camelGroups = new Map<Camel['id'], THREE.Group>()
     for (const camel of gameRef.current.camels) {
       const group = buildCamel3D(camel)
       group.userData.target = new THREE.Vector3(0, 0, 0)
+      // Logical position; group.position adds the hop arc offset on top each frame
+      group.userData.pos = new THREE.Vector3(0, 0, 0)
       group.userData.targetRotY = 0
       camelGroups.set(camel.id, group)
       scene.add(group)
@@ -885,9 +940,11 @@ function RaceBoard({
       crownSprite.visible = false
       lastSprite.visible = false
       for (const space of state.board) {
-        const angle = spaceAngle(space.index, count)
-        const x = Math.cos(angle) * TRACK_RADIUS
-        const z = Math.sin(angle) * TRACK_RADIUS
+        const transform = layout.spaces[space.index]
+        if (!transform) {
+          continue
+        }
+        const { x, y, z, yaw, nx, nz } = transform
         const marker = trapMarkers[space.index]
         if (marker) {
           marker.group.visible = Boolean(space.trap)
@@ -907,17 +964,17 @@ function RaceBoard({
           if (group) {
             let cx = x
             let cz = z
-            let cy = 0.09 + stackIndex * CAMEL_STACK_HEIGHT
+            let cy = y + 0.09 + stackIndex * CAMEL_STACK_HEIGHT
             if (isStartSpace && space.camels.length > 1) {
-              const radialOffset = (stackIndex - (space.camels.length - 1) / 2) * 0.95
-              cx = Math.cos(angle) * (TRACK_RADIUS + radialOffset)
-              cz = Math.sin(angle) * (TRACK_RADIUS + radialOffset)
-              cy = 0.09
+              const lateralOffset = (stackIndex - (space.camels.length - 1) / 2) * 0.95
+              cx = x + nx * lateralOffset
+              cz = z + nz * lateralOffset
+              cy = y + 0.09
             }
             group.userData.target.set(cx, cy, cz)
             // Donkeys race the opposite direction, so they face backwards
             const isDonkey = camelId === 'donkey-black' || camelId === 'donkey-white'
-            group.userData.targetRotY = -angle - Math.PI / 2 + (isDonkey ? Math.PI : 0)
+            group.userData.targetRotY = yaw + (isDonkey ? Math.PI : 0)
             if (leading && camelId === leading.id) {
               crownSprite.visible = true
               crownSprite.position.set(cx, cy + CAMEL_STACK_HEIGHT + 0.9, cz)
@@ -933,6 +990,7 @@ function RaceBoard({
     applyStateRef.current(gameRef.current)
     // Snap to initial positions so camels don't fly in from origin on mount
     for (const group of camelGroups.values()) {
+      group.userData.pos.copy(group.userData.target)
       group.position.copy(group.userData.target)
       group.rotation.y = group.userData.targetRotY
     }
@@ -988,17 +1046,18 @@ function RaceBoard({
         dropDie.rotation.z += dieSpin.z * dt
 
         // Bounce off the pyramid's sloped face, kicked away from the apex
-        const radial = Math.hypot(dropDie.position.x, dropDie.position.z)
+        const radial = Math.hypot(dropDie.position.x - layout.pyramid.x, dropDie.position.z - layout.pyramid.z)
         if (radial < PYR_RADIUS) {
           const surfaceY = PYR_HEIGHT * (1 - radial / PYR_RADIUS)
           if (dropDie.position.y - DIE_HALF < surfaceY && dieVel.y < 0) {
             dropDie.position.y = surfaceY + DIE_HALF
             const away = radial > 0.1
-              ? new THREE.Vector3(dropDie.position.x, 0, dropDie.position.z).normalize()
+              ? new THREE.Vector3(dropDie.position.x - layout.pyramid.x, 0, dropDie.position.z - layout.pyramid.z).normalize()
               : new THREE.Vector3(Math.random() - 0.5, 0, Math.random() + 0.4).normalize()
             dieVel.y = Math.abs(dieVel.y) * 0.4
             dieVel.addScaledVector(away, 3 + Math.random() * 1.5)
             dieSpin.set(Math.random() * 10 + 4, Math.random() * 10 + 4, Math.random() * 6)
+            spawnDust(dropDie.position.x, surfaceY + 0.2, dropDie.position.z, 6, 0xd6a24e, 0.8)
           }
         }
 
@@ -1009,8 +1068,10 @@ function RaceBoard({
           dieVel.x *= 0.7
           dieVel.z *= 0.7
           dieSpin.multiplyScalar(0.55)
+          spawnDust(dropDie.position.x, 0.15, dropDie.position.z, 5)
           if (dieVel.length() < 0.9) {
             dieState = 'settled'
+            spawnDust(dropDie.position.x, 0.15, dropDie.position.z, 10, 0xf2c14e, 1.2)
             // Die has landed — now let the camels move
             const deferred = deferredStateRef.current
             if (deferred) {
@@ -1020,11 +1081,12 @@ function RaceBoard({
           }
         }
         // Keep the die from rolling onto the track
-        const maxRadial = TRACK_RADIUS - 2.2
-        const r = Math.hypot(dropDie.position.x, dropDie.position.z)
-        if (r > maxRadial) {
-          dropDie.position.x *= maxRadial / r
-          dropDie.position.z *= maxRadial / r
+        const dieOffsetX = dropDie.position.x - layout.pyramid.x
+        const dieOffsetZ = dropDie.position.z - layout.pyramid.z
+        const r = Math.hypot(dieOffsetX, dieOffsetZ)
+        if (r > layout.dieRadius) {
+          dropDie.position.x = layout.pyramid.x + dieOffsetX * (layout.dieRadius / r)
+          dropDie.position.z = layout.pyramid.z + dieOffsetZ * (layout.dieRadius / r)
           dieVel.x *= -0.4
           dieVel.z *= -0.4
         }
@@ -1052,10 +1114,74 @@ function RaceBoard({
       })
 
       for (const group of camelGroups.values()) {
-        group.position.lerp(group.userData.target, 0.08)
-        let delta = group.userData.targetRotY - group.rotation.y
+        const ud = group.userData
+        const prevX = ud.pos.x
+        const prevZ = ud.pos.z
+        ud.pos.lerp(ud.target, 0.08)
+        let delta = ud.targetRotY - group.rotation.y
         delta = Math.atan2(Math.sin(delta), Math.cos(delta))
         group.rotation.y += delta * 0.08
+
+        const speed = Math.hypot(ud.pos.x - prevX, ud.pos.z - prevZ) / Math.max(dt, 0.001)
+        const moving = speed > 0.4
+        ud.gaitPhase += dt * (moving ? 13 : 1.6)
+
+        // Legs swing in diagonal pairs while moving, hang still otherwise
+        const swing = moving ? Math.min(speed / 4, 1) * 0.55 : 0
+        ;(ud.legs as THREE.Mesh[]).forEach((leg, i) => {
+          const pair = (i === 0 || i === 3) ? 0 : Math.PI
+          leg.rotation.x += (Math.sin(ud.gaitPhase + pair) * swing - leg.rotation.x) * 0.3
+        })
+
+        // Hop arc + squash-and-stretch while traveling; gentle idle breathing otherwise
+        const hopNorm = moving ? Math.abs(Math.sin(ud.gaitPhase * 0.5)) : 0
+        const hop = hopNorm * 0.32 * Math.min(speed / 3, 1)
+        group.position.set(ud.pos.x, ud.pos.y + hop, ud.pos.z)
+        const squash = moving ? (1 - hopNorm) * 0.35 : 0
+        const hover = ud.hoverScale as number
+        group.scale.set(hover * (1 + squash * 0.12), hover * (1 - squash * 0.18), hover * (1 + squash * 0.12))
+        const bodyMesh = ud.body as THREE.Mesh
+        const headMesh = ud.head as THREE.Mesh
+        bodyMesh.position.y = 0.65 + (moving ? 0 : Math.sin(ud.gaitPhase) * 0.02)
+        headMesh.position.y = 1.35 + (moving ? Math.sin(ud.gaitPhase) * 0.05 : Math.sin(ud.gaitPhase * 1.3) * 0.03)
+
+        // Kick up sand when a hop touches down (only for camels on the ground)
+        const airborne = hopNorm > 0.45
+        if (ud.wasAirborne && !airborne && ud.pos.y < 0.5) {
+          spawnDust(ud.pos.x, 0.1, ud.pos.z, 4)
+        }
+        if (ud.wasMoving && !moving && ud.pos.y < 0.5) {
+          spawnDust(ud.pos.x, 0.1, ud.pos.z, 8, 0xdebd7e, 1.3)
+        }
+        ud.wasAirborne = airborne
+        ud.wasMoving = moving
+      }
+
+      // Advance dust particles: gravity, drift, fade toward the sky color
+      let particlesDirty = false
+      for (let i = 0; i < PARTICLE_COUNT; i += 1) {
+        const p = particles[i]
+        if (p.life <= 0) {
+          continue
+        }
+        particlesDirty = true
+        p.life -= dt
+        if (p.life <= 0) {
+          particlePositions[i * 3 + 1] = -999
+          continue
+        }
+        p.vel.y -= 4.5 * dt
+        particlePositions[i * 3] += p.vel.x * dt
+        particlePositions[i * 3 + 1] = Math.max(0.05, particlePositions[i * 3 + 1] + p.vel.y * dt)
+        particlePositions[i * 3 + 2] += p.vel.z * dt
+        const faded = p.color.clone().lerp(fadeColor, 1 - p.life / p.maxLife)
+        particleColors[i * 3] = faded.r
+        particleColors[i * 3 + 1] = faded.g
+        particleColors[i * 3 + 2] = faded.b
+      }
+      if (particlesDirty) {
+        particleGeometry.attributes.position.needsUpdate = true
+        particleGeometry.attributes.color.needsUpdate = true
       }
 
       raycaster.setFromCamera(pointer, camera)
@@ -1064,9 +1190,13 @@ function RaceBoard({
         ? ([...camelGroups.values()].find((g) => camelHits[0].object.parent === g) ?? null)
         : null
       if (hoveredCamel !== nextCamel) {
-        hoveredCamel?.scale.setScalar(1)
+        if (hoveredCamel) {
+          hoveredCamel.userData.hoverScale = 1
+        }
         hoveredCamel = nextCamel
-        hoveredCamel?.scale.setScalar(1.12)
+        if (hoveredCamel) {
+          hoveredCamel.userData.hoverScale = 1.12
+        }
       }
 
       const tileHits = raycaster.intersectObjects(tiles, false)
@@ -1107,7 +1237,7 @@ function RaceBoard({
       applyStateRef.current = null
       dropDieRef.current = null
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points) {
           object.geometry?.dispose()
           const materials = Array.isArray(object.material) ? object.material : [object.material]
           for (const material of materials) {
@@ -1121,8 +1251,8 @@ function RaceBoard({
       renderer.dispose()
       container.removeChild(renderer.domElement)
     }
-    // Rebuild the whole scene if a new game uses a different track length
-  }, [game.board.length])
+    // Rebuild the whole scene if a new game uses a different track length or map
+  }, [game.board.length, game.mapId])
 
   const prevRolledCountRef = useRef(game.rolledDiceThisLeg.length)
   useEffect(() => {
@@ -1316,71 +1446,90 @@ function DicePanel({
 function BettingMarket({
   game,
   isAITurn,
+  canLocalPlayerAct,
   onTakeLegBet,
 }: {
   game: GameState
   isAITurn: boolean
+  canLocalPlayerAct: boolean
   onTakeLegBet: (camelId: RacingCamelId) => void
 }) {
+  const canBet = game.gamePhase === 'playing' && !isAITurn && canLocalPlayerAct
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid gap-2">
       {game.camels.filter(isRacingCamel).map((camel) => {
         const tickets = game.legBetTickets
           .filter((ticket) => ticket.camelId === camel.id)
           .sort((left, right) => right.value - left.value)
         const availableTickets = tickets.filter((ticket) => ticket.takenByPlayerId === null)
+        const takenCount = tickets.length - availableTickets.length
         const topTicket = availableTickets[0]
         const remainingTickets = availableTickets.slice(1)
 
         return (
-          <article key={camel.id} className="note-card p-3 relative flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <span className={`h-3 w-3 rounded-full border border-black/10 shrink-0 ${camel.colorClass}`} />
-              <p className="text-sm font-extrabold leading-tight">{camel.name}</p>
+          <article
+            key={camel.id}
+            className="note-card relative flex items-center gap-3 overflow-hidden py-2 pl-4 pr-2"
+          >
+            {/* camel color spine */}
+            <span
+              className={`absolute inset-y-0 left-0 w-1.5 ${camel.colorClass}`}
+              aria-hidden="true"
+            />
+
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span
+                className={`h-3.5 w-3.5 shrink-0 rounded-full border border-black/10 ${camel.colorClass}`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold leading-tight">{camel.name}</p>
+                <p className="mono text-[0.58rem] font-bold uppercase tracking-[0.1em] text-[var(--ink-faint)]">
+                  {availableTickets.length > 0
+                    ? `Còn ${availableTickets.length} vé`
+                    : `${takenCount} vé đã lấy hết`}
+                </p>
+              </div>
             </div>
 
             {availableTickets.length > 0 ? (
-              <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1">
+                {/* upcoming tickets, deepest in the deck first, fading toward the primary one */}
+                {remainingTickets
+                  .slice()
+                  .reverse()
+                  .map((ticket, index, list) => (
+                    <span
+                      key={ticket.id}
+                      className="mono hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] bg-[var(--panel-2)] text-xs font-extrabold text-[var(--ink-faint)] sm:inline-flex"
+                      style={{ opacity: 0.45 + (0.5 * (index + 1)) / list.length }}
+                      title="Vé tiếp theo sau khi vé hiện tại được lấy"
+                    >
+                      +{ticket.value}
+                    </span>
+                  ))}
                 <button
-                  className={`w-full rounded-xl border-2 px-4 py-3 text-center transition ${
-                    game.gamePhase === 'playing' && !isAITurn
-                      ? 'border-[var(--leaf)] bg-[var(--leaf)]/10 text-[var(--leaf-deep)] hover:-translate-y-0.5 hover:bg-[var(--leaf)]/15 hover:shadow-md'
-                      : 'border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink-faint)] cursor-not-allowed'
+                  className={`mono ml-1 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border-2 px-3 text-base font-extrabold transition ${
+                    canBet
+                      ? 'border-[var(--leaf)] bg-[var(--leaf)] text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md active:translate-y-0'
+                      : 'cursor-not-allowed border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink-faint)]'
                   }`}
                   type="button"
-                  disabled={game.gamePhase !== 'playing' || isAITurn}
+                  disabled={!canBet}
                   onClick={() => onTakeLegBet(camel.id)}
-                  title={
-                    game.gamePhase === 'playing' && !isAITurn
-                      ? 'Lấy vé này và kết thúc lượt.'
-                      : 'Không khả dụng lúc này.'
-                  }
+                  title={canBet ? 'Lấy vé này và kết thúc lượt.' : 'Không khả dụng lúc này.'}
                 >
-                  <span className="mono block text-2xl font-extrabold">+{topTicket.value}</span>
-                  <span className="text-[0.65rem] font-bold text-[var(--ink-faint)]">
-                    {game.gamePhase === 'playing' && !isAITurn ? 'Lấy vé' : 'Chờ'}
+                  +{topTicket.value}
+                  <span className="font-sans text-[0.6rem] font-bold uppercase tracking-[0.08em] opacity-80">
+                    {canBet ? 'Lấy vé' : 'Chờ'}
                   </span>
                 </button>
-                {remainingTickets.length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[0.6rem] font-bold text-[var(--ink-faint)]">Tiếp theo:</span>
-                    <div className="flex gap-1">
-                      {remainingTickets.map((ticket) => (
-                        <span
-                          key={ticket.id}
-                          className="mono inline-flex h-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--panel-2)] px-2 text-xs font-extrabold text-[var(--ink-soft)]"
-                        >
-                          +{ticket.value}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             ) : (
-              <div className="flex flex-1 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--panel-2)] py-4">
-                <p className="text-xs font-black uppercase tracking-[0.12em] text-stone-500">Hết vé</p>
-              </div>
+              <span className="mono inline-flex h-11 shrink-0 items-center rounded-lg border border-dashed border-[var(--line-strong)] bg-[var(--panel-2)] px-3 text-[0.65rem] font-extrabold uppercase tracking-[0.1em] text-[var(--ink-faint)]">
+                Hết vé
+              </span>
             )}
           </article>
         )
@@ -1393,10 +1542,13 @@ function Scoreboard({
   players,
   currentPlayerId,
   camelById,
+  onlinePlayerIds,
 }: {
   players: GameState['players']
   currentPlayerId: string
   camelById: Map<Camel['id'], Camel>
+  // null = not multiplayer, hide presence dots entirely
+  onlinePlayerIds: Set<PlayerId> | null
 }) {
   const medals = ['🥇', '🥈', '🥉']
   return (
@@ -1415,6 +1567,7 @@ function Scoreboard({
               <span className="mono text-xs font-bold opacity-70">{index < 3 ? medals[index] : `#${index + 1}`}</span>
               <p className="text-sm font-extrabold">{player.name}</p>
               {player.isAI && <span className="mono text-[0.62rem] font-bold uppercase opacity-60">🤖</span>}
+              {onlinePlayerIds && !player.isAI && <PresenceDot isOnline={onlinePlayerIds.has(player.id)} />}
             </div>
             <p className={`mono rounded-md px-2 py-0.5 text-xs font-extrabold ${
               player.id === currentPlayerId
@@ -1439,12 +1592,23 @@ function CurrentPlayerCard({
   game,
   camelById,
   isAITurn,
+  multiplayerRoomId,
+  localPlayerId,
+  onlinePlayerIds,
 }: {
   currentPlayer: GameState['players'][number]
   game: GameState
   camelById: Map<Camel['id'], Camel>
   isAITurn: boolean
+  multiplayerRoomId: string | null
+  localPlayerId: PlayerId | null
+  onlinePlayerIds: Set<PlayerId>
 }) {
+  const localPlayer = localPlayerId
+    ? game.players.find((player) => player.id === localPlayerId)
+    : null
+  const humanPlayerCount = game.players.filter((player) => !player.isAI).length
+
   return (
     <div className="console-card rounded-none border-0 p-3">
       <div className="relative">
@@ -1459,6 +1623,19 @@ function CurrentPlayerCard({
           <span className="mono rounded-md bg-white/8 px-2 py-0.5 text-[0.66rem] font-semibold">🎲 còn {game.availableDice.length}</span>
           <span className="mono rounded-md bg-white/8 px-2 py-0.5 text-[0.66rem] font-semibold">✅ tung {game.rolledDiceThisLeg.length}</span>
         </div>
+        {multiplayerRoomId && (
+          <p className="mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-bold text-[#cbbfe0]">
+            Bạn đang điều khiển: {localPlayer ? localPlayer.name : 'chưa chọn'}
+          </p>
+        )}
+        {multiplayerRoomId && (
+          <p className="mono mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-white/8 px-2.5 py-1.5 text-[0.7rem] font-bold">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              {onlinePlayerIds.size}/{humanPlayerCount} người đang kết nối
+            </span>
+          </p>
+        )}
         {isAITurn && (
           <p className="shimmer mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-bold text-[#cbbfe0]">
             🧠 Máy đang suy nghĩ...
@@ -1469,6 +1646,82 @@ function CurrentPlayerCard({
           <p>🏆 {formatFinalBets(currentPlayer.finalWinnerBets, camelById)}</p>
           <p>💀 {formatFinalBets(currentPlayer.finalLoserBets, camelById)}</p>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function PresenceDot({ isOnline }: { isOnline: boolean }) {
+  return (
+    <span
+      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+        isOnline ? 'bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.8)]' : 'bg-gray-400/70'
+      }`}
+      role="img"
+      aria-label={isOnline ? 'Đang trực tuyến' : 'Ngoại tuyến'}
+      title={isOnline ? 'Đang trực tuyến' : 'Ngoại tuyến'}
+    />
+  )
+}
+
+function PlayerIdentityPicker({
+  players,
+  localPlayerId,
+  currentPlayerId,
+  onlinePlayerIds,
+  onSelectLocalPlayer,
+}: {
+  players: GameState['players']
+  localPlayerId: PlayerId | null
+  currentPlayerId: PlayerId
+  onlinePlayerIds: Set<PlayerId>
+  onSelectLocalPlayer: (playerId: PlayerId) => void
+}) {
+  return (
+    <div className="grid gap-2">
+      <p className="text-xs font-semibold leading-5 text-[var(--ink-soft)]">
+        Chọn tên của bạn trên thiết bị này. Chỉ đúng người đang tới lượt mới bấm được hành động.
+      </p>
+      <div className="grid gap-1.5">
+        {players.map((player) => {
+          const isSelected = player.id === localPlayerId
+          const isCurrent = player.id === currentPlayerId
+          const isOnline = onlinePlayerIds.has(player.id)
+
+          return (
+            <button
+              key={player.id}
+              className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm font-extrabold transition ${
+                isSelected
+                  ? 'border-[var(--leaf)] bg-[var(--leaf)] text-white shadow-sm'
+                  : 'border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink)] hover:border-[var(--line-strong)]'
+              }`}
+              type="button"
+              onClick={() => onSelectLocalPlayer(player.id)}
+              aria-pressed={isSelected}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {!player.isAI && <PresenceDot isOnline={isOnline} />}
+                <span className="min-w-0 truncate">
+                  {player.name}
+                  {player.isAI ? ' (Máy)' : ''}
+                </span>
+              </span>
+              <span className="ml-2 flex shrink-0 items-center gap-1">
+                {!player.isAI && !isOnline && (
+                  <span className={`mono rounded-md px-2 py-0.5 text-[0.62rem] ${isSelected ? 'bg-white/20' : 'bg-[var(--panel)] text-[var(--ink-faint)]'}`}>
+                    Vắng mặt
+                  </span>
+                )}
+                {isCurrent && (
+                  <span className={`mono rounded-md px-2 py-0.5 text-[0.62rem] ${isSelected ? 'bg-white/20' : 'bg-[var(--note)]'}`}>
+                    Tới lượt
+                  </span>
+                )}
+              </span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -1845,7 +2098,37 @@ function formatGamePhase(phase: GameState['gamePhase']): string {
   return labels[phase]
 }
 
-function getDisabledReason(phase: GameState['gamePhase'], isAITurn = false): string {
+function getIdentityDisabledReason(
+  game: GameState,
+  multiplayerRoomId: string | null,
+  localPlayerId: PlayerId | null,
+): string | null {
+  if (!multiplayerRoomId) {
+    return null
+  }
+
+  if (!localPlayerId || !game.players.some((player) => player.id === localPlayerId)) {
+    return 'Hãy chọn bạn là người chơi nào trên thiết bị này.'
+  }
+
+  const currentPlayer = game.players[game.currentPlayerIndex]
+
+  if (currentPlayer.id !== localPlayerId) {
+    return `Đang chờ lượt của ${currentPlayer.name}.`
+  }
+
+  return null
+}
+
+function getDisabledReason(
+  phase: GameState['gamePhase'],
+  isAITurn = false,
+  identityDisabledReason: string | null = null,
+): string {
+  if (identityDisabledReason) {
+    return identityDisabledReason
+  }
+
   if (isAITurn) {
     return 'Máy đang chọn hành động.'
   }

@@ -1,4 +1,5 @@
 import { addGameLog } from './createInitialGame'
+import { isCrestSpace } from './maps'
 import type { Camel, CamelId, GameState } from '../types/game'
 
 export interface CamelGroup {
@@ -160,7 +161,15 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
   const trap = withoutMovingGroup.board.find(
     (space) => space.index === clampedDestination,
   )?.trap
-  const destinationPosition = trap ? clampedDestination + trap.effect : rawDestination
+  // Dune-loop crest rule: stopping on a dune crest slides the group one more
+  // space downhill in its travel direction. A trap on the space takes priority.
+  const crestSlide =
+    !trap && isCrestSpace(gameState.mapId, clampedDestination, gameState.finishLine)
+  const destinationPosition = trap
+    ? clampedDestination + trap.effect
+    : crestSlide
+      ? clampedDestination + direction
+      : rawDestination
   const stateBeforePlacing = trap
     ? {
         ...withoutMovingGroup,
@@ -203,6 +212,14 @@ export function moveCamel(gameState: GameState, camelId: CamelId, steps: 1 | 2 |
     loggedState = addGameLog(
       loggedState,
       `${entityLabel} ${movingCamel.name} dính bẫy ${trap.effect === 1 ? 'ốc đảo và tiến thêm 1 ô' : 'ảo ảnh và lùi 1 ô'}. ${trapOwnerName} nhận 1 xu.`,
+      'movement',
+    )
+  }
+
+  if (crestSlide) {
+    loggedState = addGameLog(
+      loggedState,
+      `${entityLabel} ${movingCamel.name} dừng trên đỉnh cồn cát và trượt xuống dốc thêm 1 ô.`,
       'movement',
     )
   }

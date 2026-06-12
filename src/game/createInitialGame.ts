@@ -6,11 +6,13 @@ import type {
   GameLogCategory,
   GameState,
   LegBetTicket,
+  MapId,
   Player,
   PlayerSetup,
   RacingCamel,
   RacingCamelId,
 } from '../types/game'
+import { DEFAULT_MAP_ID } from './maps'
 
 const STARTING_COINS = 8
 export const DEFAULT_FINISH_LINE = 16
@@ -71,6 +73,7 @@ export function createInitialLegBetTickets(): LegBetTicket[] {
 export function createInitialGameState(
   playerSetups: Array<string | PlayerSetup>,
   finishLine = DEFAULT_FINISH_LINE,
+  mapId: MapId = DEFAULT_MAP_ID,
 ): GameState {
   const players = createPlayers(playerSetups)
   const camels = createInitialCamels(finishLine)
@@ -82,6 +85,7 @@ export function createInitialGameState(
     currentPlayerIndex: 0,
     currentLeg: 1,
     finishLine,
+    mapId,
     availableDice: camels.map((camel) => camel.id),
     rolledDiceThisLeg: [],
     legBetTickets: createInitialLegBetTickets(),

@@ -108,6 +108,30 @@ describe('camel movement and stacking', () => {
     })
   })
 
+  it('slides a camel one extra space when it stops on a dune-loop crest', () => {
+    const game = withBoardStacks(
+      { ...createInitialGameState(['Anna', 'Ben']), mapId: 'dune-loop' },
+      { 0: ['red'], 9: ['blue', 'green', 'yellow', 'purple'] },
+    )
+    const moved = moveCamel(game, 'red', 2)
+
+    expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(2)
+
+    const slid = moveCamel(moved, 'red', 2) // stops on crest space 4 → slides to 5
+    expect(slid.camels.find((camel) => camel.id === 'red')?.position).toBe(5)
+    expect(slid.gameLog.at(-1)?.text).toContain('đỉnh cồn cát')
+  })
+
+  it('does not apply the crest slide on other maps', () => {
+    const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
+      0: ['red'],
+      9: ['blue', 'green', 'yellow', 'purple'],
+    })
+    const moved = moveCamel(moveCamel(game, 'red', 2), 'red', 2)
+
+    expect(moved.camels.find((camel) => camel.id === 'red')?.position).toBe(4)
+  })
+
   it('moves a single camel to an empty destination', () => {
     const game = withBoardStacks(createInitialGameState(['Anna', 'Ben']), {
       0: ['red'],

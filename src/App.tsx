@@ -11,18 +11,27 @@ import type { BoardTrap } from './types/game'
 import {
   clearSavedGameState,
   hasSavedGameState,
+  hydrateGameState,
   loadSavedGameState,
   saveGameState,
 } from './game/persistence'
 import {
+  clearRoomPlayerId,
   clearRoomState,
   createRoomId,
   createRoomUrl,
   fetchRoomState,
+  getOrCreateClientId,
+  getSavedRoomPlayerId,
   getRoomIdFromUrl,
+  isValidRoomId,
+  normalizeRoomId,
   publishRoomState,
+  saveRoomPlayerId,
+  saveRoomSpectator,
+  type RoomPresenceEntry,
 } from './game/multiplayer'
-import type { AppView, DiceRoll, FinalBetType, GameState, PlayerSetup, RacingCamelId } from './types/game'
+import type { AppView, DiceRoll, FinalBetType, GameState, MapId, PlayerId, PlayerSetup, RacingCamelId } from './types/game'
 
 interface Toast {
   id: number
@@ -38,10 +47,23 @@ function App() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [multiplayerRoomId, setMultiplayerRoomId] = useState(() => getRoomIdFromUrl())
   const [roomVersion, setRoomVersion] = useState(0)
+  const [roomPresence, setRoomPresence] = useState<RoomPresenceEntry[]>([])
+  const clientIdRef = useRef(getOrCreateClientId())
+  const [localPlayerId, setLocalPlayerId] = useState<PlayerId | null>(() => {
+    const roomId = getRoomIdFromUrl()
+
+    return roomId ? getSavedRoomPlayerId(roomId) : null
+  })
   const applyingRemoteStateRef = useRef(false)
 
   const currentPlayer = game?.players[game.currentPlayerIndex]
   const isAITurn = Boolean(currentPlayer?.isAI && game?.gamePhase === 'playing')
+  const isCorrectLocalPlayer =
+    !multiplayerRoomId || (Boolean(localPlayerId) && currentPlayer?.id === localPlayerId)
+  const selectedLocalPlayer =
+    localPlayerId && game?.players.some((player) => player.id === localPlayerId && !player.isAI)
+      ? localPlayerId
+      : null
 
   const showToast = useCallback((message: string) => {
     const id = Date.now()
@@ -81,7 +103,7 @@ function App() {
       producer: (currentGame: GameState) => GameState,
       toastMessage: string | ((nextGame: GameState) => string),
     ) => {
-      if (!game) {
+      if (!game || !isCorrectLocalPlayer) {
         return
       }
 
@@ -95,10 +117,10 @@ function App() {
       applyGameState(nextGame, lastDiceRoll)
       showToast(typeof toastMessage === 'function' ? toastMessage(nextGame) : toastMessage)
     },
-    [applyGameState, game, lastDiceRoll, showToast],
+    [applyGameState, game, isCorrectLocalPlayer, lastDiceRoll, showToast],
   )
 
-  function startGame(playerSetups: PlayerSetup[], finishLine: number) {
+  function startGame(playerSetups: PlayerSetup[], finishLine: number, mapId: MapId) {
     if (
       hasSavedGame &&
       !window.confirm('Bắt đầu ván mới sẽ ghi đè ván đã lưu. Bạn muốn tiếp tục?')
@@ -106,10 +128,17 @@ function App() {
       return
     }
 
-    const nextGame = createInitialGameState(playerSetups, finishLine)
+    const nextGame = createInitialGameState(playerSetups, finishLine, mapId)
 
     setUndoGame(null)
     setView('game')
+    if (
+      multiplayerRoomId &&
+      localPlayerId &&
+      !nextGame.players.some((player) => player.id === localPlayerId && !player.isAI)
+    ) {
+      setLocalRoomPlayer(null)
+    }
     applyGameState(nextGame, null)
     showToast('Đã bắt đầu ván mới và lưu lại.')
   }
@@ -126,12 +155,19 @@ function App() {
 
     setUndoGame(null)
     setView('game')
+    if (
+      multiplayerRoomId &&
+      localPlayerId &&
+      !savedGame.players.some((player) => player.id === localPlayerId && !player.isAI)
+    ) {
+      setLocalRoomPlayer(null)
+    }
     applyGameState(savedGame, null)
     showToast('Đã tải ván đã lưu.')
   }
 
   function handleRollDice() {
-    if (!game || game.gamePhase !== 'playing') {
+    if (!game || game.gamePhase !== 'playing' || !isCorrectLocalPlayer) {
       return
     }
 
@@ -154,6 +190,10 @@ function App() {
   }
 
   function handleScoreLeg() {
+    if (!isCorrectLocalPlayer) {
+      return
+    }
+
     commitGameAction((currentGame) => scoreLegBets(currentGame), 'Đã tính điểm chặng.')
     setLastDiceRoll(null)
   }
@@ -197,7 +237,7 @@ function App() {
   }
 
   function handleUndo() {
-    if (!undoGame || game?.gamePhase === 'game-over') {
+    if (!undoGame || game?.gamePhase === 'game-over' || !isCorrectLocalPlayer) {
       return
     }
 
@@ -214,21 +254,56 @@ function App() {
     clearSavedGameState()
     if (multiplayerRoomId) {
       void clearRoomState(multiplayerRoomId).catch(() => undefined)
+      clearRoomPlayerId(multiplayerRoomId)
+      saveRoomSpectator(multiplayerRoomId, false)
     }
     setGame(null)
     setUndoGame(null)
     setLastDiceRoll(null)
     setView('setup')
     setHasSavedGame(false)
+    setLocalPlayerId(null)
+    setRoomPresence([])
     showToast('Đã đặt lại ván chơi.')
+  }
+
+  function setLocalRoomPlayer(playerId: PlayerId | null) {
+    setLocalPlayerId(playerId)
+
+    if (multiplayerRoomId) {
+      if (playerId) {
+        saveRoomPlayerId(multiplayerRoomId, playerId)
+      } else {
+        clearRoomPlayerId(multiplayerRoomId)
+      }
+      saveRoomSpectator(multiplayerRoomId, false)
+    }
   }
 
   function handleCreateMultiplayerRoom() {
     const roomId = createRoomId()
     window.history.replaceState(null, '', createRoomUrl(roomId))
     setMultiplayerRoomId(roomId)
+    saveRoomSpectator(roomId, false)
+    setLocalPlayerId(getSavedRoomPlayerId(roomId))
     setRoomVersion(0)
     showToast('Đã tạo phòng chơi. Hãy gửi liên kết cho bạn.')
+  }
+
+  function handleJoinMultiplayerRoom(roomId: string) {
+    const normalizedRoomId = normalizeRoomId(roomId)
+
+    if (!isValidRoomId(normalizedRoomId)) {
+      showToast('Mã phòng không hợp lệ.')
+      return
+    }
+
+    window.history.replaceState(null, '', createRoomUrl(normalizedRoomId))
+    setMultiplayerRoomId(normalizedRoomId)
+    setLocalPlayerId(getSavedRoomPlayerId(normalizedRoomId))
+    saveRoomSpectator(normalizedRoomId, false)
+    setRoomVersion(0)
+    showToast('Đã vào phòng chơi.')
   }
 
   function handleCopyMultiplayerLink() {
@@ -251,21 +326,36 @@ function App() {
 
     async function pullRoomState() {
       try {
-        const remoteState = await fetchRoomState(activeRoomId)
+        const remoteState = await fetchRoomState(
+          activeRoomId,
+          clientIdRef.current,
+          localPlayerId,
+          null,
+        )
 
-        if (isStopped || remoteState.version <= roomVersion) {
+        if (isStopped) {
+          return
+        }
+
+        // Presence changes even when the game state doesn't, so apply it
+        // before the version check.
+        setRoomPresence(remoteState.presence ?? [])
+
+        if (remoteState.version <= roomVersion) {
           return
         }
 
         setRoomVersion(remoteState.version)
 
-        if (remoteState.game) {
+        const remoteGame = remoteState.game ? hydrateGameState(remoteState.game) : null
+
+        if (remoteGame) {
           applyingRemoteStateRef.current = true
-          setGame(remoteState.game)
+          setGame(remoteGame)
           setLastDiceRoll(remoteState.lastDiceRoll)
           setUndoGame(null)
           setView('game')
-          saveGameState(remoteState.game)
+          saveGameState(remoteGame)
           setHasSavedGame(true)
           window.setTimeout(() => {
             applyingRemoteStateRef.current = false
@@ -285,7 +375,7 @@ function App() {
       isStopped = true
       window.clearInterval(intervalId)
     }
-  }, [multiplayerRoomId, roomVersion, showToast])
+  }, [localPlayerId, multiplayerRoomId, roomVersion, showToast])
 
   useEffect(() => {
     if (
@@ -332,8 +422,13 @@ function App() {
         <GameScreen
           game={game}
           lastDiceRoll={lastDiceRoll}
-          canUndo={Boolean(undoGame) && game.gamePhase !== 'game-over'}
+          canUndo={Boolean(undoGame) && game.gamePhase !== 'game-over' && isCorrectLocalPlayer}
           isAITurn={isAITurn}
+          multiplayerRoomId={multiplayerRoomId}
+          localPlayerId={selectedLocalPlayer}
+          roomPresence={roomPresence}
+          canLocalPlayerAct={isCorrectLocalPlayer}
+          onSelectLocalPlayer={setLocalRoomPlayer}
           onBackToSetup={() => setView('setup')}
           onRollDice={handleRollDice}
           onScoreLeg={handleScoreLeg}
@@ -350,8 +445,13 @@ function App() {
           onStartGame={startGame}
           multiplayerRoomId={multiplayerRoomId}
           multiplayerRoomUrl={multiplayerRoomId ? createRoomUrl(multiplayerRoomId) : null}
+          roomDeviceCount={multiplayerRoomId ? roomPresence.length : 0}
+          roomPresence={roomPresence}
+          localPlayerId={localPlayerId}
           onCreateMultiplayerRoom={handleCreateMultiplayerRoom}
+          onJoinMultiplayerRoom={handleJoinMultiplayerRoom}
           onCopyMultiplayerLink={handleCopyMultiplayerLink}
+          onSelectLocalPlayer={setLocalRoomPlayer}
         />
       )}
       <ToastStack toasts={toasts} />

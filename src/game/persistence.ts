@@ -7,6 +7,7 @@ import type {
   Player,
 } from '../types/game'
 import { ALL_CAMEL_IDS, createInitialCamels } from './createInitialGame'
+import { DEFAULT_MAP_ID, isMapId } from './maps'
 
 export const SAVED_GAME_STORAGE_KEY = 'desert-camel-race.saved-game.v1'
 
@@ -55,7 +56,9 @@ export function hasSavedGameState(): boolean {
   return loadSavedGameState() !== null
 }
 
-function hydrateGameState(value: unknown): GameState | null {
+// Also used to sanitize multiplayer room states, which may have been published
+// by an older client (e.g. missing mapId).
+export function hydrateGameState(value: unknown): GameState | null {
   if (!isRecord(value)) {
     return null
   }
@@ -131,6 +134,7 @@ function hydrateGameState(value: unknown): GameState | null {
     board,
     availableDice,
     gameLog,
+    mapId: isMapId(value.mapId) ? value.mapId : DEFAULT_MAP_ID,
     lastLegScoringSummary: isRecord(value.lastLegScoringSummary) ? baseGame.lastLegScoringSummary : null,
     finalScoringSummary: isRecord(value.finalScoringSummary) ? baseGame.finalScoringSummary : null,
     winner: isRecord(value.winner) ? baseGame.winner : null,
