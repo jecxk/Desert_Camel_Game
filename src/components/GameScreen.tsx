@@ -104,17 +104,31 @@ export function GameScreen({
 
   return (
     <main className="game-screen flex h-screen flex-col overflow-hidden text-[var(--ink)]">
-      <header className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--panel)] px-4 py-1.5">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] bg-[var(--note)] text-base" aria-hidden="true">🐪</span>
-            <div className="flex items-baseline gap-2.5">
-              <h1 className="text-lg font-extrabold tracking-tight text-[var(--ink)]">Đua Lạc Đà Sa Mạc</h1>
-              <p className="mono text-[0.64rem] font-bold uppercase tracking-[0.14em] text-[var(--ink-soft)]">
-                <span className="text-[var(--leaf-deep)]">●</span> chặng {game.currentLeg} · {formatGamePhase(game.gamePhase)}
+      <header className="z-30 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-[var(--line)] bg-[var(--panel)] px-4 py-2">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--console)] text-xl shadow-sm" aria-hidden="true">🐪</span>
+            <div className="leading-none">
+              <h1 className="text-xl font-black uppercase tracking-tight text-[var(--ink)]">Đua Lạc Đà</h1>
+              <p className="mt-0.5 text-[0.7rem] font-bold uppercase tracking-[0.3em] text-[var(--ink-faint)]">Sa Mạc</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6 border-l border-[var(--line)] pl-6">
+            <div>
+              <p className="text-[0.6rem] font-bold uppercase tracking-[0.16em] text-[var(--ink-faint)]">Chặng</p>
+              <p className="mono text-xl font-extrabold leading-none text-[var(--leaf-deep)]">
+                {String(game.currentLeg).padStart(2, '0')}
+              </p>
+            </div>
+            <div>
+              <p className="text-[0.6rem] font-bold uppercase tracking-[0.16em] text-[var(--ink-faint)]">Trạng thái</p>
+              <p className="text-base font-extrabold uppercase leading-none text-[var(--leaf-deep)]">
+                {formatGamePhase(game.gamePhase)}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <button className="soft-button" type="button" onClick={() => setShowHowToPlay(true)}>
               📖 Cách chơi
             </button>
@@ -139,6 +153,14 @@ export function GameScreen({
             <button className="soft-button" type="button" onClick={onBackToSetup}>
               ⚙️ Thiết lập
             </button>
+            <button
+              className="btn-tonal ml-1 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-white"
+              style={{ background: 'var(--leaf)', borderColor: 'var(--leaf-deep)' }}
+              type="button"
+              onClick={onBackToSetup}
+            >
+              🚪 Rời ván
+            </button>
           </div>
         </header>
 
@@ -162,7 +184,7 @@ export function GameScreen({
                 label="🎲 Tung xúc xắc"
                 helper={canAct ? 'Chọn ngẫu nhiên một xúc xắc lạc đà, +1 xu.' : getDisabledReason(game.gamePhase, isAITurn)}
                 disabled={!canAct}
-                tone="orange"
+                tone="primary"
                 onClick={onRollDice}
                 ariaLabel="Tung ngẫu nhiên một xúc xắc lạc đà còn lại"
               />
@@ -418,7 +440,7 @@ export function GameScreen({
         <div className="grid gap-4">
           <p className="rounded-xl bg-amber-100 p-3 text-sm font-semibold text-stone-700">
             Lạc đà dừng trên ô có bẫy sẽ tiến thêm (+1) hoặc lùi lại (-1), và chủ bẫy nhận 1 xu.
-            Mỗi người chỉ có một bẫy: đặt lần nữa sẽ di chuyển bẫy cũ. Bẫy bị gỡ khi chặng kết thúc.
+            Mỗi người chỉ có một bẫy: đặt lần nữa sẽ di chuyển bẫy cũ. Bẫy chỉ mất khi chủ bẫy đặt bẫy mới.
           </p>
           <div className="flex gap-2">
             {([1, -1] as const).map((effect) => (
@@ -1330,7 +1352,7 @@ function BettingMarket({
                     key={ticket.id}
                     className={`rounded-lg border px-2 py-1.5 text-center transition ${
                       isClickable
-                        ? 'border-[var(--honey)] bg-[var(--note)] hover:-translate-y-0.5 hover:bg-[var(--peach-tint)]'
+                        ? 'border-[var(--leaf)] bg-[var(--leaf)]/10 text-[var(--leaf-deep)] hover:-translate-y-0.5 hover:bg-[var(--leaf)]/18'
                         : 'border-[var(--line)] bg-[var(--panel-2)] opacity-55'
                     }`}
                     type="button"
@@ -1391,10 +1413,10 @@ function Scoreboard({
               <p className="text-sm font-extrabold">{player.name}</p>
               {player.isAI && <span className="mono text-[0.62rem] font-bold uppercase opacity-60">🤖</span>}
             </div>
-            <p className={`mono rounded-md px-2 py-0.5 text-xs font-bold ${
+            <p className={`mono rounded-md px-2 py-0.5 text-xs font-extrabold ${
               player.id === currentPlayerId
-                ? 'bg-white/12 text-[var(--honey)]'
-                : 'bg-[var(--note-2)] text-[var(--ink)]'
+                ? 'bg-[var(--leaf)] text-white'
+                : 'bg-[var(--leaf)]/12 text-[var(--leaf-deep)]'
             }`}>
               💰 {player.coins}
             </p>
@@ -1425,7 +1447,7 @@ function CurrentPlayerCard({
       <div className="relative">
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-xl font-extrabold text-[var(--console-ink)]">{currentPlayer.name}</p>
-          <p className="mono text-base font-bold text-[var(--honey)]">💰 {currentPlayer.coins}</p>
+          <p className="mono inline-flex items-center gap-1 rounded-md bg-[var(--leaf)] px-2 py-0.5 text-sm font-extrabold text-white">💰 {currentPlayer.coins}</p>
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
           {currentPlayer.isAI && (
@@ -1692,20 +1714,20 @@ function ActionButton({
   label: string
   helper: string
   disabled: boolean
-  tone: 'orange' | 'amber' | 'blue' | 'purple'
+  tone: 'primary' | 'amber' | 'blue' | 'purple'
   ariaLabel: string
   onClick?: () => void
 }) {
   const tones = {
-    orange: 'bg-[#f6d9b6] text-[#5a3e22] shadow-[0_2px_0_rgba(201,133,42,0.45)]',
-    amber: 'bg-[var(--note)] text-[var(--ink)] shadow-[0_2px_0_rgba(120,92,62,0.18)]',
-    blue: 'bg-[#dfe7d6] text-[#3b4e2f] shadow-[0_2px_0_rgba(79,122,66,0.4)]',
-    purple: 'bg-[#e4ddee] text-[#4c3f63] shadow-[0_2px_0_rgba(111,93,143,0.4)]',
+    primary: 'border-[var(--leaf-deep)] bg-[var(--leaf)] text-white',
+    amber: 'border-[var(--line)] border-l-[3px] border-l-[var(--honey)] bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--note)]',
+    blue: 'border-[var(--line)] border-l-[3px] border-l-[#2563eb] bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--note)]',
+    purple: 'border-[var(--line)] border-l-[3px] border-l-[var(--purple)] bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--note)]',
   }
 
   return (
     <button
-      className={`btn-tonal w-full rounded-lg px-3 py-2 text-left text-sm ${tones[tone]}`}
+      className={`btn-tonal w-full rounded-lg px-3 py-2.5 text-left text-sm font-extrabold uppercase tracking-wide ${tones[tone]}`}
       type="button"
       disabled={disabled}
       onClick={onClick}
@@ -1798,9 +1820,10 @@ function Panel({
 }) {
   return (
     <section id={id} className={`border-b border-[var(--line)] px-3 py-2.5 ${className}`}>
-      <h2 className="mb-1.5 flex shrink-0 items-center gap-1.5">
-        {icon && <span className="text-xs opacity-70" aria-hidden="true">{icon}</span>}
-        <span className="mono text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--ink-faint)]">{title}</span>
+      <h2 className="mb-2 flex shrink-0 items-center gap-2">
+        <span className="h-3 w-3 shrink-0 rounded-[3px] bg-[var(--leaf)]" aria-hidden="true" />
+        <span className="text-[0.68rem] font-extrabold uppercase tracking-[0.16em] text-[var(--ink)]">{title}</span>
+        {icon && <span className="text-xs opacity-50" aria-hidden="true">{icon}</span>}
       </h2>
       <div className={bodyClass}>{children}</div>
     </section>

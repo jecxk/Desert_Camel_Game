@@ -2,50 +2,50 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════
-   🐪  DESERT CAMEL — Cozy Dev-Console Theme
-   A warm, playful Zed-flavored terminal inside a desert sim.
-   Notebook-page panels · paper-divider tabs · quest-note cards.
+   🐪  DESERT CAMEL — Clean Board-Game Theme
+   Crisp white panels · emerald-green accents · warm sand backdrop.
+   Sharp uppercase labels · flat cards · dark hero cards.
    ═══════════════════════════════════════════════════════════ */
 
 /* ── Palette ──────────────────────────────────────────────── */
 :root {
   /* paper / surfaces */
-  --page: #f3e9d8;          /* app background — warm cream */
-  --panel: #fffaf2;         /* notebook page */
-  --panel-2: #fbf2e3;       /* secondary page */
-  --note: #f4ead6;          /* honey sticky-note */
-  --note-2: #efe2cb;        /* deeper note */
+  --page: #e9e1d2;          /* app background — warm sand */
+  --panel: #ffffff;         /* crisp white card */
+  --panel-2: #f6f2ea;       /* secondary surface */
+  --note: #f7f4ed;          /* soft tile */
+  --note-2: #eee8dc;        /* deeper tile */
 
   /* ink */
-  --ink: #4a3b30;           /* primary soft-brown text */
-  --ink-soft: #7a6a5b;      /* muted label text */
-  --ink-faint: #a08e7c;     /* faint */
+  --ink: #25211c;           /* near-black primary text */
+  --ink-soft: #6c6358;      /* muted label text */
+  --ink-faint: #9a9082;     /* faint */
 
   /* borders */
-  --line: rgba(120, 92, 62, 0.18);
-  --line-strong: rgba(120, 92, 62, 0.32);
+  --line: rgba(40, 33, 24, 0.12);
+  --line-strong: rgba(40, 33, 24, 0.22);
 
   /* accents */
-  --honey: #e0a23c;
-  --honey-deep: #c9852a;
+  --honey: #d9952e;
+  --honey-deep: #b97a1f;
   --peach: #f0b894;
-  --peach-tint: rgba(240, 184, 148, 0.30);
+  --peach-tint: rgba(31, 157, 87, 0.10);
   --brown: #8a6a4d;
-  --purple: #8b7aa8;
-  --purple-deep: #6f5d8f;
-  --purple-tint: rgba(139, 122, 168, 0.18);
+  --purple: #7c5cbf;
+  --purple-deep: #5f43a0;
+  --purple-tint: rgba(124, 92, 191, 0.16);
 
-  /* status */
-  --leaf: #6e9e5e;
-  --leaf-deep: #4f7a42;
+  /* status / primary green */
+  --leaf: #1f9d57;
+  --leaf-deep: #16823f;
   --amber: #d9952e;
   --coral: #e0826a;
   --coral-deep: #c5634a;
 
-  /* friendly terminal card */
-  --console: #3a302c;
-  --console-2: #463a33;
-  --console-ink: #f4e7d0;
+  /* dark hero card (current player / leader) */
+  --console: #15120d;
+  --console-2: #221d15;
+  --console-ink: #f7f3ea;
 
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
@@ -59,10 +59,6 @@ body {
   min-width: 320px;
   color: var(--ink);
   background-color: var(--page);
-  /* faint dotted notebook grain */
-  background-image:
-    radial-gradient(rgba(120, 92, 62, 0.05) 1px, transparent 1px);
-  background-size: 22px 22px;
   font-family: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif;
   font-weight: 600;
   -webkit-font-smoothing: antialiased;
@@ -93,11 +89,6 @@ body {
   position: relative;
   isolation: isolate;
   background-color: var(--page);
-  background-image:
-    radial-gradient(ellipse 70% 50% at 85% -5%, rgba(240, 184, 148, 0.28), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 5% 8%, rgba(139, 122, 168, 0.12), transparent 60%),
-    radial-gradient(rgba(120, 92, 62, 0.05) 1px, transparent 1px);
-  background-size: auto, auto, 22px 22px;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -106,48 +97,27 @@ body {
 .panel-card {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--panel);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 2px 4px rgba(120, 92, 62, 0.06),
-    0 10px 24px rgba(120, 92, 62, 0.08);
+  box-shadow: 0 1px 2px rgba(40, 33, 24, 0.05), 0 8px 20px rgba(40, 33, 24, 0.05);
 }
 
-/* a thin honey spine down the left, like a notebook margin */
-.panel-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--honey), var(--peach));
-  opacity: 0.55;
-}
-
-/* ── Sticky honey note ────────────────────────────────────── */
+/* ── Flat tile ────────────────────────────────────────────── */
 .note-card {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--note);
-  box-shadow: 0 1px 2px rgba(120, 92, 62, 0.07);
 }
 
-/* ── Friendly terminal / assistant card ───────────────────── */
+/* ── Dark hero card (current player / leader) ─────────────── */
 .console-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  background:
-    radial-gradient(120% 90% at 85% 10%, rgba(224, 162, 60, 0.16), transparent 55%),
-    linear-gradient(160deg, var(--console-2), var(--console));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: linear-gradient(165deg, var(--console-2), var(--console));
   color: var(--console-ink);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 10px 26px rgba(58, 46, 40, 0.28);
+  box-shadow: 0 8px 22px rgba(21, 18, 13, 0.22);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -155,27 +125,27 @@ body {
    ═══════════════════════════════════════════════════════════ */
 .tab-chip {
   border: 1px solid var(--line);
-  border-radius: 9px 9px 4px 4px;
-  background: var(--note);
+  border-radius: 999px;
+  background: var(--panel);
   color: var(--ink-soft);
-  padding: 0.3rem 0.7rem;
-  font-size: 0.72rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.68rem;
   font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: transform 160ms var(--ease-spring), background 160ms ease, color 160ms ease;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .tab-chip:hover {
-  background: var(--peach-tint);
+  background: var(--note);
   color: var(--ink);
-  transform: translateY(-1px);
 }
 
 .tab-chip[data-active="true"] {
-  background: var(--console);
-  border-color: var(--console);
-  color: var(--console-ink);
-  transform: translateY(-1px);
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: #fff;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -183,35 +153,34 @@ body {
    ═══════════════════════════════════════════════════════════ */
 .soft-button {
   position: relative;
-  border: 1px solid var(--line-strong);
-  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--panel);
   padding: 0.5rem 0.9rem;
   font-family: inherit;
   font-weight: 800;
-  font-size: 0.86rem;
-  color: var(--ink);
-  box-shadow: 0 2px 0 rgba(120, 92, 62, 0.16), 0 2px 6px rgba(120, 92, 62, 0.08);
-  transition: transform 160ms var(--ease-spring), background 160ms ease, box-shadow 160ms ease;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
   cursor: pointer;
 }
 
 .soft-button:hover {
-  background: var(--peach-tint);
-  transform: translateY(-1px);
-  box-shadow: 0 3px 0 rgba(120, 92, 62, 0.18), 0 5px 12px rgba(120, 92, 62, 0.12);
+  background: var(--note);
+  color: var(--ink);
+  border-color: var(--line-strong);
 }
 
-.soft-button:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 rgba(120, 92, 62, 0.16);
-}
+.soft-button:active { background: var(--note-2); }
 
 .soft-button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
-  transform: none;
-  box-shadow: 0 2px 0 rgba(120, 92, 62, 0.12);
+  opacity: 0.4;
 }
 
 /* primary action buttons (tonal) */
