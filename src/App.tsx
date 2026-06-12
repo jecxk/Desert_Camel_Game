@@ -256,15 +256,6 @@ function App() {
     )
   }
 
-  function handleScoreLeg() {
-    if (!isCorrectLocalPlayer) {
-      return
-    }
-
-    commitGameAction((currentGame) => scoreLegBets(currentGame), 'Đã tính điểm chặng.')
-    setLastDiceRoll(null)
-  }
-
   function handleTakeLegBet(camelId: RacingCamelId) {
     commitGameAction(
       (currentGame) =>
@@ -488,6 +479,19 @@ function App() {
   }, [refreshRoomLobby, view])
 
   useEffect(() => {
+    if (!game || view !== 'game' || game.gamePhase !== 'leg-scoring') {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      commitSystemGameAction((currentGame) => scoreLegBets(currentGame), 'Đã tự động tính điểm chặng.')
+      setLastDiceRoll(null)
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [commitSystemGameAction, game, view])
+
+  useEffect(() => {
     if (
       !game ||
       view !== 'game' ||
@@ -546,7 +550,6 @@ function App() {
           onBecomeSpectator={becomeSpectator}
           onBackToSetup={() => setView('setup')}
           onRollDice={handleRollDice}
-          onScoreLeg={handleScoreLeg}
           onTakeLegBet={handleTakeLegBet}
           onPlaceFinalBet={handlePlaceFinalBet}
           onPlaceTrap={handlePlaceTrap}

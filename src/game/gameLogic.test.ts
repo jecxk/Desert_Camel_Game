@@ -260,7 +260,7 @@ describe('dice rolling', () => {
     expect(getCamelRanking(result.gameState).map((camel) => camel.id)).toEqual(racingCamelIds)
   })
 
-  it('ends the leg after all seven dice are rolled', () => {
+  it('automatically scores the leg after all seven dice are rolled', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     let game = createInitialGameState(['Anna', 'Ben'])
 
@@ -268,9 +268,14 @@ describe('dice rolling', () => {
       game = rollDiceForCurrentPlayer(game).gameState
     }
 
-    expect(game.availableDice).toHaveLength(0)
-    expect(game.rolledDiceThisLeg).toHaveLength(7)
-    expect(game.gamePhase).toBe('leg-scoring')
+    expect(game.availableDice).toHaveLength(7)
+    expect(game.rolledDiceThisLeg).toHaveLength(0)
+    expect(game.gamePhase).toBe('playing')
+    expect(game.currentLeg).toBe(2)
+    expect(game.lastLegScoringSummary).toMatchObject({
+      leg: 1,
+      results: [],
+    })
   })
 })
 

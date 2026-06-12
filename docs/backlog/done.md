@@ -2,6 +2,9 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Automated leg scoring — rolling the seventh die now scores current leg bets,
+  resets dice/tickets for the next leg, and removes the manual scoring button
+  from the main action flow.
 - Fixed spectator room logic — spectators can no longer publish/reset/continue
   room state, AI driving ignores spectators, and lobby counts only explicit viewers.
 - Redesigned the setup/map creation screen as a dense app shell — settings,

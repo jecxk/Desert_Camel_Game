@@ -1,4 +1,5 @@
 import { addGameLog, advanceToNextPlayer } from './createInitialGame'
+import { scoreLegBets } from './betting'
 import { scoreFinalBets } from './finalBetting'
 import { hasAnyCamelFinished, moveCamel } from './movement'
 import type { DiceRoll, GameState } from '../types/game'
@@ -39,14 +40,7 @@ export function rollDiceForCurrentPlayer(gameState: GameState): {
 
   if (loggedState.availableDice.length === 0) {
     return {
-      gameState: addGameLog(
-        {
-          ...loggedState,
-          gamePhase: 'leg-scoring',
-        },
-        `Chặng ${loggedState.currentLeg} đã sẵn sàng tính điểm.`,
-        'scoring',
-      ),
+      gameState: scoreLegBets({ ...loggedState, gamePhase: 'leg-scoring' }),
       diceRoll: { camelId, value },
     }
   }

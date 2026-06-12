@@ -63,7 +63,6 @@ interface GameScreenProps {
   lastDiceRoll: DiceRoll | null
   onBackToSetup: () => void
   onRollDice: () => void
-  onScoreLeg: () => void
   onTakeLegBet: (camelId: RacingCamelId) => void
   onPlaceFinalBet: (camelId: RacingCamelId, type: FinalBetType) => void
   onPlaceTrap: (spaceIndex: number, effect: BoardTrap['effect']) => void
@@ -86,7 +85,6 @@ export function GameScreen({
   lastDiceRoll,
   onBackToSetup,
   onRollDice,
-  onScoreLeg,
   onTakeLegBet,
   onPlaceFinalBet,
   onPlaceTrap,
@@ -271,21 +269,6 @@ export function GameScreen({
                 onClick={() => setShowTrapModal(true)}
                 ariaLabel="Mở cửa sổ đặt bẫy sa mạc"
               />
-              <button
-                className="btn-tonal rounded-lg px-3 py-2 text-sm text-white"
-                style={{ background: 'var(--leaf)', color: '#fff' }}
-                type="button"
-                disabled={game.gamePhase !== 'leg-scoring' || !canLocalPlayerAct}
-                onClick={onScoreLeg}
-                title={
-                  game.gamePhase === 'leg-scoring' && canLocalPlayerAct
-                    ? 'Tính các vé cược chặng đang có.'
-                    : identityDisabledReason ?? 'Khả dụng sau khi cả bảy xúc xắc đã được tung.'
-                }
-                aria-label="Tính điểm chặng hiện tại"
-              >
-                ✅ Tính điểm chặng
-              </button>
             </div>
           </Panel>
 
