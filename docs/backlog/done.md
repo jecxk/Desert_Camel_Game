@@ -2,6 +2,8 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Redesigned the setup/map creation screen as a dense app shell — settings,
+  player seats, and online rooms now use the full viewport and match the game UI.
 - Added a self-hosted room lobby — the local host now lists active rooms, and the
   setup screen lets players create, refresh, join, or watch rooms from the lobby.
 - Fixed AI turns under room identity gating — AI actions now advance as system
