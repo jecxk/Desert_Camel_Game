@@ -2,6 +2,9 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Tightened self-hosted friend-play setup — `npm run host` now builds before
+  serving, README documents the Cloudflare Tunnel flow, GOAL reflects
+  self-hosted in-memory rooms, and room JSON payloads are capped.
 - Added free local-tunnel multiplayer rooms — `npm run host` serves the built app
   plus in-memory shared room state, and the setup screen can create/copy room
   links for Cloudflare Tunnel play.

@@ -1,8 +1,9 @@
 # GOAL — what Desert Camel Race should ultimately feel like
 
-Desert Camel Race is an original, local hot-seat browser board game about a
-chaotic camel race: stacked racers, dice rolls, reverse-moving donkeys, and
-risky betting. Everything runs in the browser with no backend.
+Desert Camel Race is an original browser board game about a chaotic camel race:
+stacked racers, dice rolls, reverse-moving donkeys, and risky betting. It is
+playable as local hot-seat on one device, or as a self-hosted room from this
+machine through a local tunnel such as Cloudflare Tunnel.
 
 ## The feel we are chasing
 
@@ -14,9 +15,10 @@ risky betting. Everything runs in the browser with no backend.
   The 3D board should clarify the race, never obscure it.
 - **Chaotic but fair.** Stacking and donkeys create swings; the UI must make
   those swings legible so a surprise feels exciting, not confusing.
-- **Hot-seat friendly.** Passing the device between 2–8 players should be
-  smooth, with clear "your turn" hand-offs and semi-secret final bets that
-  don't leak.
+- **Hot-seat and friend friendly.** Passing one device between 2–8 players
+  should be smooth, and remote friends joining the same hosted room should see
+  the same state with clear "your turn" hand-offs and semi-secret final bets
+  that don't leak.
 - **Forgiving.** One-action undo before game over, a reset confirmation, and a
   save that survives refresh. Mistakes shouldn't end the fun.
 - **Self-explanatory.** The in-game How to Play guide and the log should answer
@@ -28,8 +30,12 @@ risky betting. Everything runs in the browser with no backend.
   Not affiliated with, and must not copy, any commercial board game's assets,
   branding, artwork, icons, or rulebook text. Never introduce trademarked
   names, copied art, or verbatim rules.
-- **No backend.** Static Vite site. Persistence is `localStorage` only.
-- **Local multiplayer only.** No network play, no accounts.
+- **No hosted backend or accounts.** The default app is a static Vite site with
+  `localStorage` persistence. Friend play uses only `server.js`, a local
+  in-memory room server run on the host machine and exposed by the host.
+- **Self-hosted multiplayer only.** No external database, matchmaking, cloud
+  service, or account system. Room state disappears when the local host process
+  stops.
 - **Stays accessible** on desktop and tablet/mobile widths.
 
 ## Core rules the code must honor

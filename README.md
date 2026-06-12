@@ -1,6 +1,6 @@
 # Desert Camel Race
 
-Desert Camel Race is an original local multiplayer browser board game about a chaotic camel race, stacked racers, dice rolls, and risky betting. It runs entirely in the browser with no backend.
+Desert Camel Race is an original browser board game about a chaotic camel race, stacked racers, dice rolls, and risky betting. It supports local hot-seat play and self-hosted friend play from your machine through a local tunnel.
 
 This project uses original wording, UI, and simple CSS/SVG artwork. It is not affiliated with, endorsed by, or based on the official assets, branding, artwork, icons, or rulebook text of any commercial board game.
 
@@ -19,6 +19,7 @@ This project uses original wording, UI, and simple CSS/SVG artwork. It is not af
 - Game log with timestamps and filters.
 - In-game How to Play guide.
 - Responsive layout for desktop and tablet/mobile widths.
+- Self-hosted room links for friends through Cloudflare Tunnel or another local tunnel.
 
 ## Tech Stack
 
@@ -66,6 +67,32 @@ The static production files are written to `dist/`.
 npm run preview
 ```
 
+## Host A Room For Friends
+
+Use this when you want to run the game on this machine and share it through Cloudflare Tunnel.
+
+1. Start the local multiplayer host:
+
+```bash
+npm run host
+```
+
+This builds the latest app and serves it at:
+
+```text
+http://127.0.0.1:4173/
+```
+
+2. In another terminal, start a Cloudflare quick tunnel:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:4173
+```
+
+3. Open the Cloudflare URL in your browser, choose **Tạo phòng chơi online**, then copy the room link and send that link to your friends.
+
+Room state is held in memory by `server.js`. Keep `npm run host` running while you play. If you stop it, active rooms are cleared. There are no accounts, database, or public matchmaking.
+
 ## How to Play
 
 The goal is to finish with the most coins.
@@ -89,7 +116,7 @@ A leg ends after all seven dice have been rolled: five racing camels and two rev
 
 ## Static Deployment
 
-The app is a static Vite site. There are no server routes and no backend. Save/load uses browser `localStorage`, so saved games stay on the same browser/device.
+The browser app can still be deployed as a static Vite site for hot-seat play. Save/load uses browser `localStorage`, so saved games stay on the same browser/device. Friend room links require running `server.js`; static hosts alone cannot sync room state.
 
 The default Vite `base` setting is suitable for root-domain deployments. For subpath deployments, such as `https://username.github.io/repo-name/`, set `base` in `vite.config.ts` before building.
 
@@ -143,7 +170,8 @@ Deploy the `dist/` folder using your preferred GitHub Pages workflow.
 
 ## Known Limitations
 
-- Games are local to one browser/device.
+- Static deployments are local to one browser/device unless `server.js` is running somewhere you control.
+- Self-hosted online rooms are in-memory and reset when the host process stops.
 - AI uses lightweight heuristics, not deep simulation.
 - Undo supports only the previous action.
 - Final game-over states intentionally disable undo.

@@ -5,6 +5,7 @@ import { extname, join, resolve } from 'node:path'
 const port = Number(process.env.PORT ?? 4173)
 const distDir = resolve('dist')
 const rooms = new Map()
+const maxJsonBodyBytes = 1_000_000
 
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
@@ -96,12 +97,28 @@ function sendJson(response, statusCode, value) {
 function readJsonBody(request) {
   return new Promise((resolveBody) => {
     let rawBody = ''
+    let byteLength = 0
+    let isTooLarge = false
 
     request.setEncoding('utf8')
     request.on('data', (chunk) => {
-      rawBody += chunk
+      byteLength += Buffer.byteLength(chunk)
+
+      if (byteLength > maxJsonBodyBytes) {
+        isTooLarge = true
+        return
+      }
+
+      if (!isTooLarge) {
+        rawBody += chunk
+      }
     })
     request.on('end', () => {
+      if (isTooLarge) {
+        resolveBody(null)
+        return
+      }
+
       try {
         resolveBody(JSON.parse(rawBody))
       } catch {
