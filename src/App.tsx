@@ -20,6 +20,7 @@ import {
   clearRoomState,
   createRoomId,
   createRoomUrl,
+  fetchRoomLobby,
   fetchRoomState,
   getOrCreateClientId,
   getSavedRoomPlayerId,
@@ -30,6 +31,7 @@ import {
   publishRoomState,
   saveRoomPlayerId,
   saveRoomSpectator,
+  type MultiplayerRoomSummary,
   type RoomPresenceEntry,
 } from './game/multiplayer'
 import type { AppView, DiceRoll, FinalBetType, GameState, MapId, PlayerId, PlayerSetup, RacingCamelId } from './types/game'
@@ -49,6 +51,9 @@ function App() {
   const [multiplayerRoomId, setMultiplayerRoomId] = useState(() => getRoomIdFromUrl())
   const [roomVersion, setRoomVersion] = useState(0)
   const [roomPresence, setRoomPresence] = useState<RoomPresenceEntry[]>([])
+  const [lobbyRooms, setLobbyRooms] = useState<MultiplayerRoomSummary[]>([])
+  const [isLobbyLoading, setIsLobbyLoading] = useState(false)
+  const [lobbyError, setLobbyError] = useState<string | null>(null)
   const [isSpectator, setIsSpectator] = useState(() => {
     const roomId = getRoomIdFromUrl()
 
@@ -84,6 +89,21 @@ function App() {
     window.setTimeout(() => {
       setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== id))
     }, 2800)
+  }, [])
+
+  const refreshRoomLobby = useCallback(async () => {
+    setIsLobbyLoading(true)
+
+    try {
+      const rooms = await fetchRoomLobby()
+      setLobbyRooms(rooms)
+      setLobbyError(null)
+    } catch {
+      setLobbyRooms([])
+      setLobbyError('Sảnh phòng chỉ hoạt động khi chạy bằng npm run host.')
+    } finally {
+      setIsLobbyLoading(false)
+    }
   }, [])
 
   const publishMultiplayerState = useCallback(
@@ -335,6 +355,7 @@ function App() {
     saveRoomSpectator(roomId, false)
     setLocalPlayerId(getSavedRoomPlayerId(roomId))
     setRoomVersion(0)
+    void refreshRoomLobby()
     showToast('Đã tạo phòng chơi. Hãy gửi liên kết cho bạn.')
   }
 
@@ -355,6 +376,7 @@ function App() {
       clearRoomPlayerId(normalizedRoomId)
     }
     setRoomVersion(0)
+    void refreshRoomLobby()
     showToast(asSpectator ? 'Đã vào phòng với tư cách khán giả.' : 'Đã vào phòng chơi.')
   }
 
@@ -430,6 +452,24 @@ function App() {
   }, [isSpectator, localPlayerId, multiplayerRoomId, roomVersion, showToast, spectatorName])
 
   useEffect(() => {
+    if (view !== 'setup') {
+      return
+    }
+
+    const initialTimeoutId = window.setTimeout(() => {
+      void refreshRoomLobby()
+    }, 0)
+    const intervalId = window.setInterval(() => {
+      void refreshRoomLobby()
+    }, 4000)
+
+    return () => {
+      window.clearTimeout(initialTimeoutId)
+      window.clearInterval(intervalId)
+    }
+  }, [refreshRoomLobby, view])
+
+  useEffect(() => {
     if (
       !game ||
       view !== 'game' ||
@@ -503,10 +543,14 @@ function App() {
           multiplayerRoomUrl={multiplayerRoomId ? createRoomUrl(multiplayerRoomId) : null}
           roomDeviceCount={multiplayerRoomId ? roomPresence.length : 0}
           roomPresence={roomPresence}
+          lobbyRooms={lobbyRooms}
+          isLobbyLoading={isLobbyLoading}
+          lobbyError={lobbyError}
           localPlayerId={localPlayerId}
           isSpectator={isSpectator}
           onCreateMultiplayerRoom={handleCreateMultiplayerRoom}
           onJoinMultiplayerRoom={handleJoinMultiplayerRoom}
+          onRefreshRoomLobby={refreshRoomLobby}
           onCopyMultiplayerLink={handleCopyMultiplayerLink}
           onSelectLocalPlayer={setLocalRoomPlayer}
           onBecomeSpectator={becomeSpectator}

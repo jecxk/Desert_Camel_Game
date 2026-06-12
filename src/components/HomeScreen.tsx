@@ -4,7 +4,7 @@ import { HowToPlayGuide } from './HowToPlayGuide'
 import { Modal } from './Modal'
 import type { MapId, PlayerId, PlayerSetup } from '../types/game'
 import { DEFAULT_MAP_ID, MAP_OPTIONS } from '../game/maps'
-import type { RoomPresenceEntry } from '../game/multiplayer'
+import type { MultiplayerRoomSummary, RoomPresenceEntry } from '../game/multiplayer'
 
 interface HomeScreenProps {
   hasSavedGame: boolean
@@ -14,10 +14,14 @@ interface HomeScreenProps {
   multiplayerRoomUrl: string | null
   roomDeviceCount: number
   roomPresence: RoomPresenceEntry[]
+  lobbyRooms: MultiplayerRoomSummary[]
+  isLobbyLoading: boolean
+  lobbyError: string | null
   localPlayerId: PlayerId | null
   isSpectator: boolean
   onCreateMultiplayerRoom: () => void
   onJoinMultiplayerRoom: (roomId: string, asSpectator?: boolean) => void
+  onRefreshRoomLobby: () => void
   onCopyMultiplayerLink: () => void
   onSelectLocalPlayer: (playerId: PlayerId | null) => void
   onBecomeSpectator: () => void
@@ -43,6 +47,38 @@ const playerBadgeColors = [
   'bg-orange-500',
 ]
 
+function formatRoomPhase(room: MultiplayerRoomSummary): string {
+  if (!room.created) {
+    return 'Đang thiết lập'
+  }
+
+  switch (room.phase) {
+    case 'playing':
+      return room.currentPlayerName ? `Đang chơi - lượt ${room.currentPlayerName}` : 'Đang chơi'
+    case 'leg-scoring':
+      return 'Đang tính điểm chặng'
+    case 'final-scoring':
+      return 'Đang tính điểm chung cuộc'
+    case 'game-over':
+      return 'Đã kết thúc'
+    case 'setup':
+    default:
+      return 'Đang thiết lập'
+  }
+}
+
+function formatRoomActivity(updatedAt: number): string {
+  const elapsedSeconds = Math.max(0, Math.round((Date.now() - updatedAt) / 1000))
+
+  if (elapsedSeconds < 60) {
+    return 'vừa xong'
+  }
+
+  const elapsedMinutes = Math.round(elapsedSeconds / 60)
+
+  return `${elapsedMinutes} phút trước`
+}
+
 export function HomeScreen({
   hasSavedGame,
   onContinueSavedGame,
@@ -51,10 +87,14 @@ export function HomeScreen({
   multiplayerRoomUrl,
   roomDeviceCount,
   roomPresence,
+  lobbyRooms,
+  isLobbyLoading,
+  lobbyError,
   localPlayerId,
   isSpectator,
   onCreateMultiplayerRoom,
   onJoinMultiplayerRoom,
+  onRefreshRoomLobby,
   onCopyMultiplayerLink,
   onSelectLocalPlayer,
   onBecomeSpectator,
@@ -385,6 +425,14 @@ export function HomeScreen({
                   >
                     {isSpectator ? '👀 Bạn đang là khán giả' : '👀 Tôi chỉ xem'}
                   </button>
+                  <button
+                    className="btn-tonal w-full px-3 py-2 text-sm"
+                    style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
+                    type="button"
+                    onClick={onCreateMultiplayerRoom}
+                  >
+                    ✨ Tạo phòng mới
+                  </button>
                 </div>
               ) : (
                 <div className="grid gap-2.5 p-3">
@@ -434,6 +482,98 @@ export function HomeScreen({
                   </button>
                 </div>
               )}
+
+              <div className="border-t border-[var(--line)] bg-[var(--panel)] p-3">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold text-[var(--ink)]">Sảnh phòng</p>
+                    <p className="text-xs font-semibold text-[var(--ink-soft)]">
+                      Các phòng đang mở trên máy chủ local này.
+                    </p>
+                  </div>
+                  <button
+                    className="btn-tonal px-3 py-1.5 text-xs"
+                    style={{ background: 'var(--panel-2)', color: 'var(--ink-soft)', border: '1px solid var(--line)' }}
+                    type="button"
+                    onClick={onRefreshRoomLobby}
+                    disabled={isLobbyLoading}
+                  >
+                    {isLobbyLoading ? 'Đang tải' : 'Làm mới'}
+                  </button>
+                </div>
+
+                {lobbyError ? (
+                  <p className="rounded-lg border border-dashed border-[var(--line-strong)] bg-[var(--note)] px-3 py-2 text-xs font-bold leading-5 text-[var(--ink-soft)]">
+                    {lobbyError}
+                  </p>
+                ) : lobbyRooms.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--note)] px-3 py-2 text-xs font-bold leading-5 text-[var(--ink-soft)]">
+                    Chưa có phòng nào. Tạo phòng mới rồi gửi bạn bè vào cùng sảnh này.
+                  </p>
+                ) : (
+                  <div className="grid max-h-64 gap-2 overflow-y-auto pr-1">
+                    {lobbyRooms.map((room) => {
+                      const isCurrentRoom = room.id === multiplayerRoomId
+
+                      return (
+                        <article
+                          key={room.id}
+                          className={`rounded-xl border p-3 ${
+                            isCurrentRoom
+                              ? 'border-[var(--leaf)] bg-emerald-500/10'
+                              : 'border-[var(--line)] bg-[var(--panel-2)]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="mono truncate text-sm font-black text-[var(--ink)]">
+                                {room.id}
+                              </p>
+                              <p className="mt-1 text-xs font-bold leading-5 text-[var(--ink-soft)]">
+                                {formatRoomPhase(room)}
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-lg bg-[var(--note)] px-2 py-1 text-[11px] font-black text-[var(--ink-soft)]">
+                              {formatRoomActivity(room.updatedAt)}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-black text-[var(--ink-soft)]">
+                            <span className="rounded-full bg-[var(--note)] px-2 py-1">
+                              {room.deviceCount} thiết bị
+                            </span>
+                            <span className="rounded-full bg-[var(--note)] px-2 py-1">
+                              {room.claimedPlayerCount}/{room.humanPlayerCount || room.playerCount || '?'} ghế người
+                            </span>
+                            <span className="rounded-full bg-[var(--note)] px-2 py-1">
+                              {room.spectatorCount} khán giả
+                            </span>
+                          </div>
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <button
+                              className="btn-tonal px-3 py-2 text-xs"
+                              style={{ background: 'var(--leaf)', color: '#fff', border: 'none' }}
+                              type="button"
+                              onClick={() => onJoinMultiplayerRoom(room.id)}
+                              disabled={isCurrentRoom && !isSpectator}
+                            >
+                              {isCurrentRoom && !isSpectator ? 'Đang ở phòng' : 'Vào chơi'}
+                            </button>
+                            <button
+                              className="btn-tonal px-3 py-2 text-xs"
+                              style={{ background: 'var(--panel)', color: 'var(--ink-soft)', border: '1px dashed var(--line-strong)' }}
+                              type="button"
+                              onClick={() => onJoinMultiplayerRoom(room.id, true)}
+                              disabled={isCurrentRoom && isSpectator}
+                            >
+                              {isCurrentRoom && isSpectator ? 'Đang xem' : 'Vào xem'}
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </section>
 
             {hasSavedGame && (

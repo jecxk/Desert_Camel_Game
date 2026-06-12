@@ -27,6 +27,11 @@ const contentTypes = new Map([
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`)
 
+  if (url.pathname === '/api/rooms') {
+    await handleRoomListRequest(request, response)
+    return
+  }
+
   if (url.pathname.startsWith('/api/rooms/')) {
     await handleRoomRequest(request, response, decodeURIComponent(url.pathname.slice('/api/rooms/'.length)), url)
     return
@@ -39,6 +44,15 @@ server.listen(port, '127.0.0.1', () => {
   console.log(`Desert Camel Race multiplayer host: http://127.0.0.1:${port}`)
   console.log(`Cloudflare tunnel: cloudflared tunnel --url http://127.0.0.1:${port}`)
 })
+
+async function handleRoomListRequest(request, response) {
+  if (request.method !== 'GET') {
+    response.writeHead(405).end()
+    return
+  }
+
+  sendJson(response, 200, { rooms: getRoomSummaries() })
+}
 
 async function handleRoomRequest(request, response, roomId, url) {
   if (!isValidRoomId(roomId)) {
@@ -90,6 +104,45 @@ async function handleRoomRequest(request, response, roomId, url) {
   }
 
   response.writeHead(405).end()
+}
+
+function getRoomSummaries() {
+  const roomIds = new Set([...rooms.keys(), ...presenceByRoom.keys()])
+
+  return [...roomIds]
+    .map((roomId) => {
+      const roomState = rooms.get(roomId) ?? { game: null, lastDiceRoll: null, version: 0 }
+      const presence = getRoomPresence(roomId)
+      const game = roomState.game
+      const humanPlayers = Array.isArray(game?.players)
+        ? game.players.filter((player) => !player.isAI)
+        : []
+      const claimedPlayerIds = new Set(
+        presence
+          .map((entry) => entry.playerId)
+          .filter((playerId) => Boolean(playerId)),
+      )
+      const spectatorCount = presence.filter((entry) => !entry.playerId).length
+      const updatedAt = roomState.updatedAt ?? lastActivityByRoom.get(roomId) ?? Date.now()
+
+      return {
+        id: roomId,
+        version: roomState.version,
+        updatedAt,
+        created: Boolean(game),
+        phase: game?.gamePhase ?? 'setup',
+        playerCount: Array.isArray(game?.players) ? game.players.length : 0,
+        humanPlayerCount: humanPlayers.length,
+        claimedPlayerCount: humanPlayers.filter((player) => claimedPlayerIds.has(player.id)).length,
+        spectatorCount,
+        deviceCount: presence.length,
+        currentPlayerName:
+          game?.players?.[game.currentPlayerIndex]?.name && game?.gamePhase === 'playing'
+            ? game.players[game.currentPlayerIndex].name
+            : null,
+      }
+    })
+    .sort((left, right) => right.updatedAt - left.updatedAt)
 }
 
 async function serveStatic(pathname, response) {

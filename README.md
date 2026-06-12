@@ -19,7 +19,7 @@ This project uses original wording, UI, and simple CSS/SVG artwork. It is not af
 - Game log with timestamps and filters.
 - In-game How to Play guide.
 - Responsive layout for desktop and tablet/mobile widths.
-- Self-hosted room links for friends through Cloudflare Tunnel or another local tunnel.
+- Self-hosted room lobby and room links for friends through Cloudflare Tunnel or another local tunnel.
 
 ## Tech Stack
 
@@ -104,23 +104,37 @@ Cloudflare prints an HTTPS URL, usually ending in:
 
 Open that Cloudflare URL in your browser. Do not create the room from `127.0.0.1` if friends need to join, because a `127.0.0.1` room link only works on your own machine.
 
-### 3. Create Or Join A Room
+### 3. Use The Room Lobby
+
+The setup screen has a **Phòng chơi online** panel with a **Sảnh phòng** lobby.
+The lobby lists active rooms from this local host process only. There is no
+public matchmaking, account system, or external database.
 
 To host a new room:
 
 1. Open the Cloudflare URL.
-2. Choose **Tạo phòng chơi online**.
-3. Choose **Sao chép liên kết phòng**.
-4. Send that copied room link to your friends.
+2. Choose **Tạo phòng mới**.
+3. Choose **Sao chép** if you want to send a direct room link.
+4. Or tell friends to open the same Cloudflare URL and choose your room in **Sảnh phòng**.
 
 Friends can join either way:
 
 - Open the full room link you sent.
-- Open the Cloudflare URL, paste the room code into **Nhập mã phòng**, then choose **Vào phòng**.
+- Open the Cloudflare URL, find the room in **Sảnh phòng**, then choose **Vào chơi**.
+- Paste the room code into **Nhập mã phòng**, then choose **Vào phòng**.
+- Choose **Vào xem** or **Tôi chỉ xem** to join as a spectator without claiming a player seat.
 
 ### 4. Pick Each Player
 
-After the game starts, each browser chooses its player under **Bạn là ai?** in the game screen. Actions are enabled only when that selected player is taking the current turn.
+Before starting from the setup screen, each non-spectator browser must choose an
+ordered player slot with **Tôi là người chơi này**. The order matters: Player 1
+takes the first turn, Player 2 takes the second turn, and so on. A claimed seat
+is shown to other devices as unavailable.
+
+After the game starts, players can still confirm or change their local seat under
+**Bạn là ai?** in the game screen. Actions are enabled only when that selected
+player is taking the current turn. Spectators can watch the shared room state but
+cannot start the game or take actions.
 
 Room state is held in memory by `server.js`. Keep `npm run host` running while you play. If you stop it, active rooms are cleared. There are no accounts, database, or public matchmaking.
 

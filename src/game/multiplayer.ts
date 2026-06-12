@@ -1,4 +1,5 @@
 import type { DiceRoll, GameState, PlayerId } from '../types/game'
+import type { GamePhase } from '../types/game'
 
 export interface RoomPresenceEntry {
   clientId: string
@@ -14,6 +15,20 @@ export interface MultiplayerRoomState {
   lastDiceRoll: DiceRoll | null
   version: number
   presence?: RoomPresenceEntry[]
+}
+
+export interface MultiplayerRoomSummary {
+  id: string
+  version: number
+  updatedAt: number
+  created: boolean
+  phase: GamePhase | 'setup'
+  playerCount: number
+  humanPlayerCount: number
+  claimedPlayerCount: number
+  spectatorCount: number
+  deviceCount: number
+  currentPlayerName: string | null
 }
 
 const roomPattern = /^[a-z0-9-]{3,32}$/
@@ -159,6 +174,20 @@ export async function fetchRoomState(
   }
 
   return response.json() as Promise<MultiplayerRoomState>
+}
+
+export async function fetchRoomLobby(): Promise<MultiplayerRoomSummary[]> {
+  const response = await fetch('/api/rooms', {
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw new Error('Room lobby fetch failed.')
+  }
+
+  const payload = (await response.json()) as { rooms?: MultiplayerRoomSummary[] }
+
+  return Array.isArray(payload.rooms) ? payload.rooms : []
 }
 
 export async function publishRoomState(
