@@ -66,13 +66,11 @@ export function getOnlinePlayerIds(presence: RoomPresenceEntry[]): Set<PlayerId>
 }
 
 export function getSpectatorCount(presence: RoomPresenceEntry[]): number {
-  return presence.filter((entry) => !entry.playerId).length
+  return presence.filter((entry) => !entry.playerId && entry.spectatorName).length
 }
 
-// Every connected client that hasn't claimed a player: explicit spectators
-// (named) plus clients still picking a role.
 export function getSpectatorEntries(presence: RoomPresenceEntry[]): RoomPresenceEntry[] {
-  return presence.filter((entry) => !entry.playerId)
+  return presence.filter((entry) => !entry.playerId && entry.spectatorName)
 }
 
 export function getSpectatorDisplayName(entry: RoomPresenceEntry): string {

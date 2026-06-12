@@ -21,6 +21,7 @@ import {
   scoreFinalBets,
 } from './finalBetting'
 import { moveCamel } from './movement'
+import { getSpectatorCount, getSpectatorEntries, type RoomPresenceEntry } from './multiplayer'
 import type { BoardSpace, CamelId, GameState, RacingCamelId } from '../types/game'
 
 const racingCamelIds: RacingCamelId[] = ['red', 'blue', 'green', 'yellow', 'purple']
@@ -52,6 +53,19 @@ describe('initial game state', () => {
           .map((ticket) => ticket.value),
       ).toEqual([5, 3, 2, 2, 2])
     }
+  })
+})
+
+describe('multiplayer room presence', () => {
+  it('counts only explicit spectators, not players still picking a role', () => {
+    const presence: RoomPresenceEntry[] = [
+      { clientId: 'kh-player', playerId: 'player-1', spectatorName: null, lastSeenAt: 1 },
+      { clientId: 'kh-picker', playerId: null, spectatorName: null, lastSeenAt: 2 },
+      { clientId: 'kh-watch', playerId: null, spectatorName: 'Khán giả watch', lastSeenAt: 3 },
+    ]
+
+    expect(getSpectatorCount(presence)).toBe(1)
+    expect(getSpectatorEntries(presence).map((entry) => entry.clientId)).toEqual(['kh-watch'])
   })
 })
 

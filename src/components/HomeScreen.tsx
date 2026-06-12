@@ -231,7 +231,17 @@ export function HomeScreen({
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {hasSavedGame && (
-            <button className="soft-button" type="button" onClick={onContinueSavedGame}>
+            <button
+              className="soft-button"
+              type="button"
+              onClick={onContinueSavedGame}
+              disabled={Boolean(multiplayerRoomId) && isSpectator}
+              title={
+                multiplayerRoomId && isSpectator
+                  ? 'Khán giả không thể tải ván vào phòng.'
+                  : 'Tiếp tục ván đã lưu.'
+              }
+            >
               ↻ Tiếp tục
             </button>
           )}

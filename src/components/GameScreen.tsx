@@ -74,6 +74,7 @@ interface GameScreenProps {
   roomPresence: RoomPresenceEntry[]
   isSpectator: boolean
   canLocalPlayerAct: boolean
+  canResetGame: boolean
   onSelectLocalPlayer: (playerId: PlayerId) => void
   onBecomeSpectator: () => void
   onUndo: () => void
@@ -96,6 +97,7 @@ export function GameScreen({
   roomPresence,
   isSpectator,
   canLocalPlayerAct,
+  canResetGame,
   onSelectLocalPlayer,
   onBecomeSpectator,
   onUndo,
@@ -169,7 +171,9 @@ export function GameScreen({
               className="soft-button"
               type="button"
               onClick={onResetGame}
+              disabled={!canResetGame}
               aria-label="Đặt lại ván chơi và xóa ván đã lưu"
+              title={canResetGame ? 'Đặt lại ván chơi và xóa ván đã lưu.' : 'Khán giả không thể đặt lại phòng chơi.'}
             >
               🔄 Đặt lại
             </button>

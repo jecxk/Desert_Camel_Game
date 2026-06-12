@@ -122,7 +122,7 @@ function getRoomSummaries() {
           .map((entry) => entry.playerId)
           .filter((playerId) => Boolean(playerId)),
       )
-      const spectatorCount = presence.filter((entry) => !entry.playerId).length
+      const spectatorCount = presence.filter((entry) => !entry.playerId && entry.spectatorName).length
       const updatedAt = roomState.updatedAt ?? lastActivityByRoom.get(roomId) ?? Date.now()
 
       return {

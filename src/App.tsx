@@ -78,9 +78,12 @@ function App() {
       : null
   const roomAiDriverClientId =
     roomPresence.length > 0
-      ? [...roomPresence].sort((left, right) => left.clientId.localeCompare(right.clientId))[0]?.clientId
+      ? [...roomPresence]
+          .filter((entry) => !entry.spectatorName)
+          .sort((left, right) => left.clientId.localeCompare(right.clientId))[0]?.clientId
       : clientIdRef.current
-  const canDriveAITurn = !multiplayerRoomId || roomAiDriverClientId === clientIdRef.current
+  const canDriveAITurn =
+    !multiplayerRoomId || (!isSpectator && roomAiDriverClientId === clientIdRef.current)
 
   const showToast = useCallback((message: string) => {
     const id = Date.now()
@@ -108,7 +111,7 @@ function App() {
 
   const publishMultiplayerState = useCallback(
     (nextGame: GameState, nextLastDiceRoll: DiceRoll | null) => {
-      if (!multiplayerRoomId || applyingRemoteStateRef.current) {
+      if (!multiplayerRoomId || isSpectator || applyingRemoteStateRef.current) {
         return
       }
 
@@ -116,7 +119,7 @@ function App() {
         .then((roomState) => setRoomVersion(roomState.version))
         .catch(() => showToast('Không thể đồng bộ phòng chơi.'))
     },
-    [multiplayerRoomId, showToast],
+    [isSpectator, multiplayerRoomId, showToast],
   )
 
   const applyGameState = useCallback(
@@ -175,6 +178,11 @@ function App() {
   )
 
   function startGame(playerSetups: PlayerSetup[], finishLine: number, mapId: MapId) {
+    if (multiplayerRoomId && isSpectator) {
+      showToast('Khán giả không thể bắt đầu ván.')
+      return
+    }
+
     if (
       hasSavedGame &&
       !window.confirm('Bắt đầu ván mới sẽ ghi đè ván đã lưu. Bạn muốn tiếp tục?')
@@ -198,6 +206,11 @@ function App() {
   }
 
   function continueSavedGame() {
+    if (multiplayerRoomId && isSpectator) {
+      showToast('Khán giả không thể tải ván vào phòng.')
+      return
+    }
+
     const savedGame = loadSavedGameState()
 
     if (!savedGame) {
@@ -301,6 +314,11 @@ function App() {
   }
 
   function handleResetGame() {
+    if (multiplayerRoomId && isSpectator) {
+      showToast('Khán giả không thể đặt lại phòng chơi.')
+      return
+    }
+
     if (!window.confirm('Đặt lại ván đua và xóa ván đã lưu?')) {
       return
     }
@@ -523,6 +541,7 @@ function App() {
           roomPresence={roomPresence}
           isSpectator={isSpectator}
           canLocalPlayerAct={isCorrectLocalPlayer}
+          canResetGame={!multiplayerRoomId || !isSpectator}
           onSelectLocalPlayer={setLocalRoomPlayer}
           onBecomeSpectator={becomeSpectator}
           onBackToSetup={() => setView('setup')}
