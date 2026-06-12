@@ -2,6 +2,10 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Fixed AI turns under room identity gating — AI actions now advance as system
+  actions instead of requiring the local browser to be the AI player.
+- Added a dedicated spectator button for room play — setup and in-game identity
+  panels now let a browser explicitly watch without claiming a player slot.
 - Removed visible spectator role controls from room play — setup and in-game
   identity UI now push every connected browser to claim an ordered player slot.
 - Added pre-game player slot selection for room play — each browser can claim

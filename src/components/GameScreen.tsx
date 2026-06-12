@@ -72,8 +72,10 @@ interface GameScreenProps {
   multiplayerRoomId: string | null
   localPlayerId: PlayerId | null
   roomPresence: RoomPresenceEntry[]
+  isSpectator: boolean
   canLocalPlayerAct: boolean
   onSelectLocalPlayer: (playerId: PlayerId) => void
+  onBecomeSpectator: () => void
   onUndo: () => void
   onResetGame: () => void
 }
@@ -92,8 +94,10 @@ export function GameScreen({
   multiplayerRoomId,
   localPlayerId,
   roomPresence,
+  isSpectator,
   canLocalPlayerAct,
   onSelectLocalPlayer,
+  onBecomeSpectator,
   onUndo,
   onResetGame,
 }: GameScreenProps) {
@@ -112,7 +116,7 @@ export function GameScreen({
   const newestLogEntries = [...game.gameLog]
     .filter((entry) => logFilter === 'all' || entry.category === logFilter)
     .reverse()
-  const identityDisabledReason = getIdentityDisabledReason(game, multiplayerRoomId, localPlayerId)
+  const identityDisabledReason = getIdentityDisabledReason(game, multiplayerRoomId, localPlayerId, isSpectator)
   const onlinePlayerIds = useMemo(() => getOnlinePlayerIds(roomPresence), [roomPresence])
   const canAct = game.gamePhase === 'playing' && !isAITurn && canLocalPlayerAct
   const validTrapSpaces = getValidTrapSpaces(game, currentPlayer.id)
@@ -196,6 +200,7 @@ export function GameScreen({
               isAITurn={isAITurn}
               multiplayerRoomId={multiplayerRoomId}
               localPlayerId={localPlayerId}
+              isLocalSpectator={isSpectator}
               onlinePlayerIds={onlinePlayerIds}
             />
           </Panel>
@@ -207,7 +212,9 @@ export function GameScreen({
                 localPlayerId={localPlayerId}
                 currentPlayerId={currentPlayer.id}
                 onlinePlayerIds={onlinePlayerIds}
+                isSpectator={isSpectator}
                 onSelectLocalPlayer={onSelectLocalPlayer}
+                onBecomeSpectator={onBecomeSpectator}
               />
             </Panel>
           )}
@@ -1594,6 +1601,7 @@ function CurrentPlayerCard({
   isAITurn,
   multiplayerRoomId,
   localPlayerId,
+  isLocalSpectator,
   onlinePlayerIds,
 }: {
   currentPlayer: GameState['players'][number]
@@ -1602,6 +1610,7 @@ function CurrentPlayerCard({
   isAITurn: boolean
   multiplayerRoomId: string | null
   localPlayerId: PlayerId | null
+  isLocalSpectator: boolean
   onlinePlayerIds: Set<PlayerId>
 }) {
   const localPlayer = localPlayerId
@@ -1625,7 +1634,9 @@ function CurrentPlayerCard({
         </div>
         {multiplayerRoomId && (
           <p className="mt-2 rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-bold text-[#cbbfe0]">
-            Bạn đang điều khiển: {localPlayer ? localPlayer.name : 'chưa chọn'}
+            {isLocalSpectator
+              ? '👀 Bạn đang xem với tư cách khán giả'
+              : `Bạn đang điều khiển: ${localPlayer ? localPlayer.name : 'chưa chọn'}`}
           </p>
         )}
         {multiplayerRoomId && (
@@ -1669,13 +1680,17 @@ function PlayerIdentityPicker({
   localPlayerId,
   currentPlayerId,
   onlinePlayerIds,
+  isSpectator,
   onSelectLocalPlayer,
+  onBecomeSpectator,
 }: {
   players: GameState['players']
   localPlayerId: PlayerId | null
   currentPlayerId: PlayerId
   onlinePlayerIds: Set<PlayerId>
+  isSpectator: boolean
   onSelectLocalPlayer: (playerId: PlayerId) => void
+  onBecomeSpectator: () => void
 }) {
   return (
     <div className="grid gap-2">
@@ -1684,7 +1699,7 @@ function PlayerIdentityPicker({
       </p>
       <div className="grid gap-1.5">
         {players.map((player) => {
-          const isSelected = player.id === localPlayerId
+          const isSelected = !isSpectator && player.id === localPlayerId
           const isCurrent = player.id === currentPlayerId
           const isOnline = onlinePlayerIds.has(player.id)
 
@@ -1722,6 +1737,21 @@ function PlayerIdentityPicker({
             </button>
           )
         })}
+        <button
+          className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm font-extrabold transition ${
+            isSpectator
+              ? 'border-[var(--leaf)] bg-[var(--leaf)] text-white shadow-sm'
+              : 'border-dashed border-[var(--line-strong)] bg-[var(--panel-2)] text-[var(--ink-soft)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+          }`}
+          type="button"
+          onClick={onBecomeSpectator}
+          aria-pressed={isSpectator}
+        >
+          <span>👀 Tôi chỉ xem</span>
+          {isSpectator && (
+            <span className="mono ml-2 shrink-0 rounded-md bg-white/20 px-2 py-0.5 text-[0.62rem]">Đang xem</span>
+          )}
+        </button>
       </div>
     </div>
   )
@@ -2102,9 +2132,14 @@ function getIdentityDisabledReason(
   game: GameState,
   multiplayerRoomId: string | null,
   localPlayerId: PlayerId | null,
+  isSpectator: boolean,
 ): string | null {
   if (!multiplayerRoomId) {
     return null
+  }
+
+  if (isSpectator) {
+    return 'Bạn đang xem với tư cách khán giả.'
   }
 
   if (!localPlayerId || !game.players.some((player) => player.id === localPlayerId)) {

@@ -15,10 +15,12 @@ interface HomeScreenProps {
   roomDeviceCount: number
   roomPresence: RoomPresenceEntry[]
   localPlayerId: PlayerId | null
+  isSpectator: boolean
   onCreateMultiplayerRoom: () => void
-  onJoinMultiplayerRoom: (roomId: string) => void
+  onJoinMultiplayerRoom: (roomId: string, asSpectator?: boolean) => void
   onCopyMultiplayerLink: () => void
   onSelectLocalPlayer: (playerId: PlayerId | null) => void
+  onBecomeSpectator: () => void
 }
 
 const trackLengthOptions = [10, 12, 14, 16, 18, 20, 24]
@@ -50,10 +52,12 @@ export function HomeScreen({
   roomDeviceCount,
   roomPresence,
   localPlayerId,
+  isSpectator,
   onCreateMultiplayerRoom,
   onJoinMultiplayerRoom,
   onCopyMultiplayerLink,
   onSelectLocalPlayer,
+  onBecomeSpectator,
 }: HomeScreenProps) {
   const [playerCount, setPlayerCount] = useState(4)
   const [trackLength, setTrackLength] = useState(16)
@@ -96,12 +100,13 @@ export function HomeScreen({
   const selectedSetupPlayerIndex = localPlayerId ? Number(localPlayerId.replace('player-', '')) - 1 : -1
   const hasSelectedRoomSeat =
     !multiplayerRoomId ||
+    isSpectator ||
     (Number.isInteger(selectedSetupPlayerIndex) &&
       selectedSetupPlayerIndex >= 0 &&
       selectedSetupPlayerIndex < playerCount &&
       playerTypes[selectedSetupPlayerIndex] === 'human')
   const needsRoomSeat = Boolean(multiplayerRoomId) && !hasSelectedRoomSeat
-  const canStart = !hasEmptyNames && !hasDuplicateNames && !needsRoomSeat
+  const canStart = !hasEmptyNames && !hasDuplicateNames && !needsRoomSeat && !isSpectator
 
   useEffect(() => {
     if (!multiplayerRoomId || !localPlayerId) {
@@ -134,8 +139,8 @@ export function HomeScreen({
     }
   }
 
-  function handleJoinRoom() {
-    onJoinMultiplayerRoom(joinRoomId)
+  function handleJoinRoom(asSpectator = false) {
+    onJoinMultiplayerRoom(joinRoomId, asSpectator)
   }
 
   function updatePlayerName(index: number, value: string) {
@@ -362,8 +367,24 @@ export function HomeScreen({
                         <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
                         {claimedPlayerIds.size} người chơi
                       </span>
+                      {isSpectator && <span>👀 Bạn đang xem</span>}
                     </p>
                   )}
+                  <button
+                    className={`btn-tonal w-full px-3 py-2 text-sm ${
+                      isSpectator ? 'text-white' : ''
+                    }`}
+                    style={{
+                      background: isSpectator ? 'var(--leaf)' : 'var(--panel)',
+                      color: isSpectator ? '#fff' : 'var(--ink-soft)',
+                      border: isSpectator ? 'none' : '1px dashed var(--line-strong)',
+                    }}
+                    type="button"
+                    onClick={onBecomeSpectator}
+                    aria-pressed={isSpectator}
+                  >
+                    {isSpectator ? '👀 Bạn đang là khán giả' : '👀 Tôi chỉ xem'}
+                  </button>
                 </div>
               ) : (
                 <div className="grid gap-2.5 p-3">
@@ -403,6 +424,14 @@ export function HomeScreen({
                       Vào phòng
                     </button>
                   </div>
+                  <button
+                    className="btn-tonal w-full px-3 py-2 text-sm"
+                    style={{ background: 'var(--panel)', color: 'var(--ink-soft)', border: '1px dashed var(--line-strong)' }}
+                    type="button"
+                    onClick={() => handleJoinRoom(true)}
+                  >
+                    👀 Vào xem
+                  </button>
                 </div>
               )}
             </section>
@@ -588,6 +617,11 @@ export function HomeScreen({
                   : hasDuplicateNames
                     ? 'Vui lòng đặt tên người chơi không trùng nhau.'
                     : 'Hãy chọn bạn ngồi ở vị trí người chơi nào trước khi bắt đầu.'}
+              </p>
+            )}
+            {isSpectator && (
+              <p className="mt-4 rounded-xl border-l-[3px] border-[var(--purple)] bg-[var(--purple-tint)] px-3 py-2 text-sm font-bold text-[var(--ink-soft)]">
+                Bạn đang xem với tư cách khán giả. Chọn một vị trí người chơi nếu muốn bắt đầu hoặc điều khiển lượt.
               </p>
             )}
 

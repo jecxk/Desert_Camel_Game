@@ -23,6 +23,7 @@ import {
   fetchRoomState,
   getOrCreateClientId,
   getSavedRoomPlayerId,
+  getSavedRoomSpectator,
   getRoomIdFromUrl,
   isValidRoomId,
   normalizeRoomId,
@@ -48,7 +49,13 @@ function App() {
   const [multiplayerRoomId, setMultiplayerRoomId] = useState(() => getRoomIdFromUrl())
   const [roomVersion, setRoomVersion] = useState(0)
   const [roomPresence, setRoomPresence] = useState<RoomPresenceEntry[]>([])
+  const [isSpectator, setIsSpectator] = useState(() => {
+    const roomId = getRoomIdFromUrl()
+
+    return roomId ? getSavedRoomSpectator(roomId) : false
+  })
   const clientIdRef = useRef(getOrCreateClientId())
+  const spectatorName = `Khán giả ${clientIdRef.current.slice(-4)}`
   const [localPlayerId, setLocalPlayerId] = useState<PlayerId | null>(() => {
     const roomId = getRoomIdFromUrl()
 
@@ -59,11 +66,16 @@ function App() {
   const currentPlayer = game?.players[game.currentPlayerIndex]
   const isAITurn = Boolean(currentPlayer?.isAI && game?.gamePhase === 'playing')
   const isCorrectLocalPlayer =
-    !multiplayerRoomId || (Boolean(localPlayerId) && currentPlayer?.id === localPlayerId)
+    !multiplayerRoomId || (!isSpectator && Boolean(localPlayerId) && currentPlayer?.id === localPlayerId)
   const selectedLocalPlayer =
     localPlayerId && game?.players.some((player) => player.id === localPlayerId && !player.isAI)
       ? localPlayerId
       : null
+  const roomAiDriverClientId =
+    roomPresence.length > 0
+      ? [...roomPresence].sort((left, right) => left.clientId.localeCompare(right.clientId))[0]?.clientId
+      : clientIdRef.current
+  const canDriveAITurn = !multiplayerRoomId || roomAiDriverClientId === clientIdRef.current
 
   const showToast = useCallback((message: string) => {
     const id = Date.now()
@@ -118,6 +130,28 @@ function App() {
       showToast(typeof toastMessage === 'function' ? toastMessage(nextGame) : toastMessage)
     },
     [applyGameState, game, isCorrectLocalPlayer, lastDiceRoll, showToast],
+  )
+
+  const commitSystemGameAction = useCallback(
+    (
+      producer: (currentGame: GameState) => GameState,
+      toastMessage: string | ((nextGame: GameState) => string),
+    ) => {
+      if (!game) {
+        return
+      }
+
+      const nextGame = producer(game)
+
+      if (nextGame === game) {
+        return
+      }
+
+      setUndoGame(nextGame.gamePhase === 'game-over' ? null : game)
+      applyGameState(nextGame, lastDiceRoll)
+      showToast(typeof toastMessage === 'function' ? toastMessage(nextGame) : toastMessage)
+    },
+    [applyGameState, game, lastDiceRoll, showToast],
   )
 
   function startGame(playerSetups: PlayerSetup[], finishLine: number, mapId: MapId) {
@@ -257,6 +291,7 @@ function App() {
       clearRoomPlayerId(multiplayerRoomId)
       saveRoomSpectator(multiplayerRoomId, false)
     }
+    setIsSpectator(false)
     setGame(null)
     setUndoGame(null)
     setLastDiceRoll(null)
@@ -269,6 +304,7 @@ function App() {
 
   function setLocalRoomPlayer(playerId: PlayerId | null) {
     setLocalPlayerId(playerId)
+    setIsSpectator(false)
 
     if (multiplayerRoomId) {
       if (playerId) {
@@ -280,17 +316,29 @@ function App() {
     }
   }
 
+  function becomeSpectator() {
+    setIsSpectator(true)
+    setLocalPlayerId(null)
+
+    if (multiplayerRoomId) {
+      clearRoomPlayerId(multiplayerRoomId)
+      saveRoomSpectator(multiplayerRoomId, true)
+    }
+    showToast('Bạn đang xem với tư cách khán giả.')
+  }
+
   function handleCreateMultiplayerRoom() {
     const roomId = createRoomId()
     window.history.replaceState(null, '', createRoomUrl(roomId))
     setMultiplayerRoomId(roomId)
+    setIsSpectator(false)
     saveRoomSpectator(roomId, false)
     setLocalPlayerId(getSavedRoomPlayerId(roomId))
     setRoomVersion(0)
     showToast('Đã tạo phòng chơi. Hãy gửi liên kết cho bạn.')
   }
 
-  function handleJoinMultiplayerRoom(roomId: string) {
+  function handleJoinMultiplayerRoom(roomId: string, asSpectator = false) {
     const normalizedRoomId = normalizeRoomId(roomId)
 
     if (!isValidRoomId(normalizedRoomId)) {
@@ -300,10 +348,14 @@ function App() {
 
     window.history.replaceState(null, '', createRoomUrl(normalizedRoomId))
     setMultiplayerRoomId(normalizedRoomId)
-    setLocalPlayerId(getSavedRoomPlayerId(normalizedRoomId))
-    saveRoomSpectator(normalizedRoomId, false)
+    setIsSpectator(asSpectator)
+    setLocalPlayerId(asSpectator ? null : getSavedRoomPlayerId(normalizedRoomId))
+    saveRoomSpectator(normalizedRoomId, asSpectator)
+    if (asSpectator) {
+      clearRoomPlayerId(normalizedRoomId)
+    }
     setRoomVersion(0)
-    showToast('Đã vào phòng chơi.')
+    showToast(asSpectator ? 'Đã vào phòng với tư cách khán giả.' : 'Đã vào phòng chơi.')
   }
 
   function handleCopyMultiplayerLink() {
@@ -329,8 +381,8 @@ function App() {
         const remoteState = await fetchRoomState(
           activeRoomId,
           clientIdRef.current,
-          localPlayerId,
-          null,
+          isSpectator ? null : localPlayerId,
+          isSpectator ? spectatorName : null,
         )
 
         if (isStopped) {
@@ -375,20 +427,21 @@ function App() {
       isStopped = true
       window.clearInterval(intervalId)
     }
-  }, [localPlayerId, multiplayerRoomId, roomVersion, showToast])
+  }, [isSpectator, localPlayerId, multiplayerRoomId, roomVersion, showToast, spectatorName])
 
   useEffect(() => {
     if (
       !game ||
       view !== 'game' ||
       !currentPlayer?.isAI ||
-      game.gamePhase !== 'playing'
+      game.gamePhase !== 'playing' ||
+      !canDriveAITurn
     ) {
       return
     }
 
     const timeoutId = window.setTimeout(() => {
-      commitGameAction(
+      commitSystemGameAction(
         (currentGame) => {
           const activePlayer = currentGame.players[currentGame.currentPlayerIndex]
 
@@ -408,7 +461,8 @@ function App() {
 
     return () => window.clearTimeout(timeoutId)
   }, [
-    commitGameAction,
+    canDriveAITurn,
+    commitSystemGameAction,
     currentPlayer?.id,
     currentPlayer?.isAI,
     currentPlayer?.name,
@@ -427,8 +481,10 @@ function App() {
           multiplayerRoomId={multiplayerRoomId}
           localPlayerId={selectedLocalPlayer}
           roomPresence={roomPresence}
+          isSpectator={isSpectator}
           canLocalPlayerAct={isCorrectLocalPlayer}
           onSelectLocalPlayer={setLocalRoomPlayer}
+          onBecomeSpectator={becomeSpectator}
           onBackToSetup={() => setView('setup')}
           onRollDice={handleRollDice}
           onScoreLeg={handleScoreLeg}
@@ -448,10 +504,12 @@ function App() {
           roomDeviceCount={multiplayerRoomId ? roomPresence.length : 0}
           roomPresence={roomPresence}
           localPlayerId={localPlayerId}
+          isSpectator={isSpectator}
           onCreateMultiplayerRoom={handleCreateMultiplayerRoom}
           onJoinMultiplayerRoom={handleJoinMultiplayerRoom}
           onCopyMultiplayerLink={handleCopyMultiplayerLink}
           onSelectLocalPlayer={setLocalRoomPlayer}
+          onBecomeSpectator={becomeSpectator}
         />
       )}
       <ToastStack toasts={toasts} />
