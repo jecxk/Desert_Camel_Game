@@ -43,14 +43,14 @@ describe('initial game state', () => {
     expect(stackIdsAt(game, 0)).toEqual(racingCamelIds)
     expect(stackIdsAt(game, 16)).toEqual(['donkey-black', 'donkey-white'])
     expect(game.availableDice).toEqual(camelIds)
-    expect(game.legBetTickets).toHaveLength(15)
+    expect(game.legBetTickets).toHaveLength(25)
 
     for (const camelId of racingCamelIds) {
       expect(
         game.legBetTickets
           .filter((ticket) => ticket.camelId === camelId)
           .map((ticket) => ticket.value),
-      ).toEqual([5, 3, 2])
+      ).toEqual([5, 3, 2, 2, 2])
     }
   })
 })
@@ -251,7 +251,7 @@ describe('leg betting', () => {
       next.legBetTickets
         .filter((ticket) => ticket.camelId === 'red' && ticket.takenByPlayerId === null)
         .map((ticket) => ticket.value),
-    ).toEqual([3, 2])
+    ).toEqual([3, 2, 2, 2])
     expect(next.currentPlayerIndex).toBe(1)
   })
 
@@ -274,7 +274,7 @@ describe('leg betting', () => {
     expect(scored.players.every((player) => player.legBets.length === 0)).toBe(true)
     expect(scored.currentLeg).toBe(2)
     expect(scored.gamePhase).toBe('playing')
-    expect(scored.legBetTickets.filter((ticket) => ticket.takenByPlayerId === null)).toHaveLength(15)
+    expect(scored.legBetTickets.filter((ticket) => ticket.takenByPlayerId === null)).toHaveLength(25)
   })
 })
 
@@ -432,11 +432,13 @@ describe('edge cases', () => {
     game = takeLegBetTicket(game, 'player-1', 'red')
     game = takeLegBetTicket(game, 'player-1', 'red')
     game = takeLegBetTicket(game, 'player-1', 'red')
+    game = takeLegBetTicket(game, 'player-1', 'red')
+    game = takeLegBetTicket(game, 'player-1', 'red')
 
     const afterSoldOutAttempt = takeLegBetTicket(game, 'player-1', 'red')
 
     expect(afterSoldOutAttempt).toBe(game)
-    expect(game.players[0].legBets.filter((ticket) => ticket.camelId === 'red')).toHaveLength(3)
+    expect(game.players[0].legBets.filter((ticket) => ticket.camelId === 'red')).toHaveLength(5)
   })
 
   it('stacks all camels when a group lands on multiple independent camels', () => {

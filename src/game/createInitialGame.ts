@@ -58,7 +58,7 @@ export function createInitialBoard(finishLine = DEFAULT_FINISH_LINE): BoardSpace
 
 export function createInitialLegBetTickets(): LegBetTicket[] {
   return camelSeeds.filter((camel): camel is typeof camel & { id: RacingCamelId; kind: 'racer' } => camel.kind === 'racer').flatMap((camel) =>
-    [5, 3, 2].map((value, index) => ({
+    [5, 3, 2, 2, 2].map((value, index) => ({
       id: `${camel.id}-${value}-${index}`,
       camelId: camel.id,
       value,

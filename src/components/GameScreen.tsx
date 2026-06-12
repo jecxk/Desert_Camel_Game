@@ -1323,61 +1323,64 @@ function BettingMarket({
   onTakeLegBet: (camelId: RacingCamelId) => void
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {game.camels.filter(isRacingCamel).map((camel) => {
         const tickets = game.legBetTickets
           .filter((ticket) => ticket.camelId === camel.id)
           .sort((left, right) => right.value - left.value)
-        const topAvailableTicket = tickets.find((ticket) => ticket.takenByPlayerId === null)
+        const availableTickets = tickets.filter((ticket) => ticket.takenByPlayerId === null)
+        const topTicket = availableTickets[0]
+        const remainingTickets = availableTickets.slice(1)
 
         return (
-          <article key={camel.id} className="note-card p-2.5">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className={`h-4 w-8 rounded-full border border-black/10 ${camel.colorClass}`} />
-                <p className="text-sm font-extrabold">{camel.name}</p>
-              </div>
-              <p className="mono text-[0.58rem] font-bold uppercase tracking-[0.12em] text-[var(--ink-faint)]">
-                cược dẫn đầu
-              </p>
+          <article key={camel.id} className="note-card p-3 relative flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <span className={`h-3 w-3 rounded-full border border-black/10 shrink-0 ${camel.colorClass}`} />
+              <p className="text-sm font-extrabold leading-tight">{camel.name}</p>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {tickets.map((ticket) => {
-                const isTaken = ticket.takenByPlayerId !== null
-                const isClickable =
-                  game.gamePhase === 'playing' && !isAITurn && ticket.id === topAvailableTicket?.id
 
-                return (
-                  <button
-                    key={ticket.id}
-                    className={`rounded-lg border px-2 py-1.5 text-center transition ${
-                      isClickable
-                        ? 'border-[var(--leaf)] bg-[var(--leaf)]/10 text-[var(--leaf-deep)] hover:-translate-y-0.5 hover:bg-[var(--leaf)]/18'
-                        : 'border-[var(--line)] bg-[var(--panel-2)] opacity-55'
-                    }`}
-                    type="button"
-                    disabled={!isClickable}
-                    onClick={() => onTakeLegBet(camel.id)}
-                    title={
-                      isTaken
-                        ? 'Vé đã được lấy.'
-                        : isClickable
-                          ? 'Lấy vé này và kết thúc lượt.'
-                          : 'Phải lấy vé cao hơn trước.'
-                    }
-                  >
-                    <span className="mono block text-base font-bold">+{ticket.value}</span>
-                    <span className="text-[0.62rem] font-bold text-[var(--ink-faint)]">
-                      {isTaken ? 'Đã lấy' : isClickable ? 'Lấy' : 'Chờ'}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {!topAvailableTicket && (
-              <p className="mt-2 text-xs font-black uppercase tracking-[0.12em] text-stone-500">
-                Hết vé
-              </p>
+            {availableTickets.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  className={`w-full rounded-xl border-2 px-4 py-3 text-center transition ${
+                    game.gamePhase === 'playing' && !isAITurn
+                      ? 'border-[var(--leaf)] bg-[var(--leaf)]/10 text-[var(--leaf-deep)] hover:-translate-y-0.5 hover:bg-[var(--leaf)]/15 hover:shadow-md'
+                      : 'border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink-faint)] cursor-not-allowed'
+                  }`}
+                  type="button"
+                  disabled={game.gamePhase !== 'playing' || isAITurn}
+                  onClick={() => onTakeLegBet(camel.id)}
+                  title={
+                    game.gamePhase === 'playing' && !isAITurn
+                      ? 'Lấy vé này và kết thúc lượt.'
+                      : 'Không khả dụng lúc này.'
+                  }
+                >
+                  <span className="mono block text-2xl font-extrabold">+{topTicket.value}</span>
+                  <span className="text-[0.65rem] font-bold text-[var(--ink-faint)]">
+                    {game.gamePhase === 'playing' && !isAITurn ? 'Lấy vé' : 'Chờ'}
+                  </span>
+                </button>
+                {remainingTickets.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[0.6rem] font-bold text-[var(--ink-faint)]">Tiếp theo:</span>
+                    <div className="flex gap-1">
+                      {remainingTickets.map((ticket) => (
+                        <span
+                          key={ticket.id}
+                          className="mono inline-flex h-6 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--panel-2)] px-2 text-xs font-extrabold text-[var(--ink-soft)]"
+                        >
+                          +{ticket.value}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--panel-2)] py-4">
+                <p className="text-xs font-black uppercase tracking-[0.12em] text-stone-500">Hết vé</p>
+              </div>
             )}
           </article>
         )

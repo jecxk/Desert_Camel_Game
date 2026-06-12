@@ -24,5 +24,6 @@ Completed work, newest first. One line per shipped change (what + why).
   it should be clickable.
 - Added 3 new unit tests: independent-camel stacking, oasis trap (+1), and
   mirage trap (−1). Test suite now at 29 tests.
+- Redesigned `BettingMarket` leg betting cards — replaced the messy absolute-positioned card stack with a clean vertical layout: one prominent action button for the top ticket, remaining tickets shown as small badges, wider cards (4 columns on 2xl), removed redundant "cược dẫn đầu" label, and eliminated all text overlap.
 - Set up autonomous iteration scaffolding: `GOAL.md`, `AGENTS.md`,
   `scripts/verify.sh`, backlog docs, and the `/iterate` command.
