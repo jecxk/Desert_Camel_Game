@@ -8,6 +8,10 @@ interface HomeScreenProps {
   hasSavedGame: boolean
   onContinueSavedGame: () => void
   onStartGame: (players: PlayerSetup[], finishLine: number) => void
+  multiplayerRoomId: string | null
+  multiplayerRoomUrl: string | null
+  onCreateMultiplayerRoom: () => void
+  onCopyMultiplayerLink: () => void
 }
 
 const trackLengthOptions = [10, 12, 14, 16, 18, 20, 24]
@@ -26,7 +30,15 @@ const playerBadgeColors = [
   'bg-orange-500',
 ]
 
-export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: HomeScreenProps) {
+export function HomeScreen({
+  hasSavedGame,
+  onContinueSavedGame,
+  onStartGame,
+  multiplayerRoomId,
+  multiplayerRoomUrl,
+  onCreateMultiplayerRoom,
+  onCopyMultiplayerLink,
+}: HomeScreenProps) {
   const [playerCount, setPlayerCount] = useState(4)
   const [trackLength, setTrackLength] = useState(16)
   const [playerNames, setPlayerNames] = useState<string[]>(
@@ -233,6 +245,50 @@ export function HomeScreen({ hasSavedGame, onContinueSavedGame, onStartGame }: H
           </div>
 
           <div className="px-5 pb-5">
+            <section className="mb-4 mt-1 rounded-xl border border-[var(--line)] bg-[var(--panel-2)] p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-extrabold">Phòng chơi online</p>
+                  <p className="mt-1 text-xs font-semibold leading-5 text-[var(--ink-soft)]">
+                    Chạy bằng máy chủ cục bộ. Gửi liên kết Cloudflare cho bạn cùng chơi chung một ván.
+                  </p>
+                </div>
+                {multiplayerRoomId && (
+                  <span className="mono rounded-lg bg-[var(--console)] px-2 py-1 text-xs font-bold text-[var(--console-ink)]">
+                    {multiplayerRoomId}
+                  </span>
+                )}
+              </div>
+
+              {multiplayerRoomUrl ? (
+                <div className="mt-3 grid gap-2">
+                  <input
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-soft)]"
+                    value={multiplayerRoomUrl}
+                    readOnly
+                    aria-label="Liên kết phòng chơi online"
+                  />
+                  <button
+                    className="btn-tonal w-full px-3 py-2 text-sm"
+                    style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
+                    type="button"
+                    onClick={onCopyMultiplayerLink}
+                  >
+                    Sao chép liên kết phòng
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="btn-tonal mt-3 w-full px-3 py-2 text-sm"
+                  style={{ background: 'var(--console)', color: 'var(--console-ink)', border: 'none' }}
+                  type="button"
+                  onClick={onCreateMultiplayerRoom}
+                >
+                  Tạo phòng chơi online
+                </button>
+              )}
+            </section>
+
             {hasSavedGame && (
               <button
                 className="btn-tonal mb-4 mt-1 w-full px-4 py-3.5 text-base"

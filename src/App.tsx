@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GameScreen } from './components/GameScreen'
 import { HomeScreen } from './components/HomeScreen'
 import { performAIAction } from './game/ai'
@@ -14,6 +14,14 @@ import {
   loadSavedGameState,
   saveGameState,
 } from './game/persistence'
+import {
+  clearRoomState,
+  createRoomId,
+  createRoomUrl,
+  fetchRoomState,
+  getRoomIdFromUrl,
+  publishRoomState,
+} from './game/multiplayer'
 import type { AppView, DiceRoll, FinalBetType, GameState, PlayerSetup, RacingCamelId } from './types/game'
 
 interface Toast {
@@ -28,6 +36,9 @@ function App() {
   const [lastDiceRoll, setLastDiceRoll] = useState<DiceRoll | null>(null)
   const [hasSavedGame, setHasSavedGame] = useState(() => hasSavedGameState())
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [multiplayerRoomId, setMultiplayerRoomId] = useState(() => getRoomIdFromUrl())
+  const [roomVersion, setRoomVersion] = useState(0)
+  const applyingRemoteStateRef = useRef(false)
 
   const currentPlayer = game?.players[game.currentPlayerIndex]
   const isAITurn = Boolean(currentPlayer?.isAI && game?.gamePhase === 'playing')
@@ -40,6 +51,30 @@ function App() {
       setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== id))
     }, 2800)
   }, [])
+
+  const publishMultiplayerState = useCallback(
+    (nextGame: GameState, nextLastDiceRoll: DiceRoll | null) => {
+      if (!multiplayerRoomId || applyingRemoteStateRef.current) {
+        return
+      }
+
+      void publishRoomState(multiplayerRoomId, nextGame, nextLastDiceRoll)
+        .then((roomState) => setRoomVersion(roomState.version))
+        .catch(() => showToast('Không thể đồng bộ phòng chơi.'))
+    },
+    [multiplayerRoomId, showToast],
+  )
+
+  const applyGameState = useCallback(
+    (nextGame: GameState, nextLastDiceRoll: DiceRoll | null) => {
+      setGame(nextGame)
+      setLastDiceRoll(nextLastDiceRoll)
+      saveGameState(nextGame)
+      setHasSavedGame(true)
+      publishMultiplayerState(nextGame, nextLastDiceRoll)
+    },
+    [publishMultiplayerState],
+  )
 
   const commitGameAction = useCallback(
     (
@@ -57,12 +92,10 @@ function App() {
       }
 
       setUndoGame(nextGame.gamePhase === 'game-over' ? null : game)
-      setGame(nextGame)
-      saveGameState(nextGame)
-      setHasSavedGame(true)
+      applyGameState(nextGame, lastDiceRoll)
       showToast(typeof toastMessage === 'function' ? toastMessage(nextGame) : toastMessage)
     },
-    [game, showToast],
+    [applyGameState, game, lastDiceRoll, showToast],
   )
 
   function startGame(playerSetups: PlayerSetup[], finishLine: number) {
@@ -75,12 +108,9 @@ function App() {
 
     const nextGame = createInitialGameState(playerSetups, finishLine)
 
-    setGame(nextGame)
     setUndoGame(null)
-    setLastDiceRoll(null)
     setView('game')
-    saveGameState(nextGame)
-    setHasSavedGame(true)
+    applyGameState(nextGame, null)
     showToast('Đã bắt đầu ván mới và lưu lại.')
   }
 
@@ -94,11 +124,9 @@ function App() {
       return
     }
 
-    setGame(savedGame)
     setUndoGame(null)
-    setLastDiceRoll(null)
     setView('game')
-    setHasSavedGame(true)
+    applyGameState(savedGame, null)
     showToast('Đã tải ván đã lưu.')
   }
 
@@ -117,10 +145,7 @@ function App() {
     const camelName = game.camels.find((camel) => camel.id === diceRoll.camelId)?.name ?? diceRoll.camelId
 
     setUndoGame(result.gameState.gamePhase === 'game-over' ? null : game)
-    setGame(result.gameState)
-    setLastDiceRoll(diceRoll)
-    saveGameState(result.gameState)
-    setHasSavedGame(true)
+    applyGameState(result.gameState, diceRoll)
     showToast(
       result.gameState.gamePhase === 'game-over'
         ? `🎲 ${camelName} tung được ${diceRoll.value}. Ván chơi đã kết thúc!`
@@ -176,11 +201,8 @@ function App() {
       return
     }
 
-    setGame(undoGame)
     setUndoGame(null)
-    setLastDiceRoll(null)
-    saveGameState(undoGame)
-    setHasSavedGame(true)
+    applyGameState(undoGame, null)
     showToast('Đã hoàn tác.')
   }
 
@@ -190,6 +212,9 @@ function App() {
     }
 
     clearSavedGameState()
+    if (multiplayerRoomId) {
+      void clearRoomState(multiplayerRoomId).catch(() => undefined)
+    }
     setGame(null)
     setUndoGame(null)
     setLastDiceRoll(null)
@@ -197,6 +222,70 @@ function App() {
     setHasSavedGame(false)
     showToast('Đã đặt lại ván chơi.')
   }
+
+  function handleCreateMultiplayerRoom() {
+    const roomId = createRoomId()
+    window.history.replaceState(null, '', createRoomUrl(roomId))
+    setMultiplayerRoomId(roomId)
+    setRoomVersion(0)
+    showToast('Đã tạo phòng chơi. Hãy gửi liên kết cho bạn.')
+  }
+
+  function handleCopyMultiplayerLink() {
+    if (!multiplayerRoomId) {
+      return
+    }
+
+    const roomUrl = createRoomUrl(multiplayerRoomId)
+    void navigator.clipboard?.writeText(roomUrl)
+    showToast('Đã sao chép liên kết phòng.')
+  }
+
+  useEffect(() => {
+    if (!multiplayerRoomId) {
+      return
+    }
+
+    const activeRoomId = multiplayerRoomId
+    let isStopped = false
+
+    async function pullRoomState() {
+      try {
+        const remoteState = await fetchRoomState(activeRoomId)
+
+        if (isStopped || remoteState.version <= roomVersion) {
+          return
+        }
+
+        setRoomVersion(remoteState.version)
+
+        if (remoteState.game) {
+          applyingRemoteStateRef.current = true
+          setGame(remoteState.game)
+          setLastDiceRoll(remoteState.lastDiceRoll)
+          setUndoGame(null)
+          setView('game')
+          saveGameState(remoteState.game)
+          setHasSavedGame(true)
+          window.setTimeout(() => {
+            applyingRemoteStateRef.current = false
+          }, 0)
+        }
+      } catch {
+        if (!isStopped) {
+          showToast('Không thể tải phòng chơi.')
+        }
+      }
+    }
+
+    void pullRoomState()
+    const intervalId = window.setInterval(pullRoomState, 1200)
+
+    return () => {
+      isStopped = true
+      window.clearInterval(intervalId)
+    }
+  }, [multiplayerRoomId, roomVersion, showToast])
 
   useEffect(() => {
     if (
@@ -259,6 +348,10 @@ function App() {
           hasSavedGame={hasSavedGame}
           onContinueSavedGame={continueSavedGame}
           onStartGame={startGame}
+          multiplayerRoomId={multiplayerRoomId}
+          multiplayerRoomUrl={multiplayerRoomId ? createRoomUrl(multiplayerRoomId) : null}
+          onCreateMultiplayerRoom={handleCreateMultiplayerRoom}
+          onCopyMultiplayerLink={handleCopyMultiplayerLink}
         />
       )}
       <ToastStack toasts={toasts} />

@@ -2,6 +2,9 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Added free local-tunnel multiplayer rooms — `npm run host` serves the built app
+  plus in-memory shared room state, and the setup screen can create/copy room
+  links for Cloudflare Tunnel play.
 - Removed dead `finalBetConfirmation` state in `GameScreen.tsx` — the confirmation
   was set and then the modal closed immediately, so it was never rendered. Removed
   the unused state and the now-unused `formatFinalBetType` helper.
