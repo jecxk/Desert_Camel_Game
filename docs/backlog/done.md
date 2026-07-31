@@ -2,6 +2,12 @@
 
 Completed work, newest first. One line per shipped change (what + why).
 
+- Restructured agent docs for cross-session development — root `AGENTS.md`
+  rewritten (current state, gotchas, common tasks, handoff rules); added
+  `docs/agent/` (index + continuity + dated notices), `docs/decisions/` ADRs,
+  `roadmap.md`/`parking-lot.md` split from the backlog, subtree `AGENTS.md` for
+  `src/game/` and `src/components/`, and the `prompt/improve.md`
+  autonomous-session prompt.
 - Automated leg scoring — rolling the seventh die now scores current leg bets,
   resets dice/tickets for the next leg, and removes the manual scoring button
   from the main action flow.
